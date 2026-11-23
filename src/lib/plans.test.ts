@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_LIMIT, PLANS, effectivePlan, hasFeature } from "./plans";
+import { ACCOUNT_LIMIT, PLANS, effectivePlan, hasFeature, hasSubscriptionAccess } from "./plans";
 
 describe("planos", () => {
   it("ambos pagos: 150 / 350 MT por mês", () => {
@@ -16,5 +16,10 @@ describe("planos", () => {
     expect(effectivePlan({ plan: "avancado", status: "active", expires_at: "2026-01-01" }, "2026-02-01")).toBe("pessoal");
     expect(effectivePlan({ plan: "avancado", status: "active", expires_at: "2026-03-01" }, "2026-02-01")).toBe("avancado");
     expect(effectivePlan({ plan: "avancado", status: "suspended", expires_at: null }, "2026-02-01")).toBe("pessoal");
+  });
+  it("uma conta nova fica bloqueada até o administrador confirmar o pagamento", () => {
+    const subscription = { plan: "avancado", status: "suspended", expires_at: null };
+    expect(hasSubscriptionAccess(subscription, "2026-11-23")).toBe(false);
+    expect(effectivePlan(subscription, "2026-11-23")).toBe("pessoal");
   });
 });

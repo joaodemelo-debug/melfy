@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { num, todayISO } from "./format";
-import { effectivePlan, hasFeature, ACCOUNT_LIMIT, type Feature, type PlanId } from "./plans";
+import { effectivePlan, hasFeature, hasSubscriptionAccess, ACCOUNT_LIMIT, type Feature, type PlanId } from "./plans";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
@@ -562,10 +562,7 @@ export function usePlan() {
   });
   const isAdmin = admin.data === true;
   const today = todayISO();
-  const hasAccess = isAdmin || (
-    sub.data?.status === "active" &&
-    (!sub.data.expires_at || sub.data.expires_at.slice(0, 10) >= today)
-  );
+  const hasAccess = isAdmin || hasSubscriptionAccess(sub.data, today);
   const plan: PlanId = isAdmin ? "avancado" : effectivePlan(sub.data, today);
   return {
     plan,

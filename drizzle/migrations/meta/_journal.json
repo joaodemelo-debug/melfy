@@ -36,6 +36,13 @@
       "when": 1793768114590,
       "tag": "0004_enable_pg_cron_pg_net",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795439832486,
+      "tag": "0005_preserve_signup_plan_suspended",
+      "breakpoints": true
     }
   ]
 }

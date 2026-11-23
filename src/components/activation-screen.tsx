@@ -78,10 +78,14 @@ export function ActivationScreen() {
       ? "Acesso suspenso"
       : expired
         ? "O prazo de acesso terminou"
-        : "Ative a sua conta Melfy";
+        : "Acesso interdito";
   const description = pending
     ? "Recebemos a sua confirmação de pagamento."
-    : "A sua conta está criada. Pague por M-Pesa, e-Mola ou transferência e confirme abaixo para libertar o painel.";
+    : suspended && subscription?.expires_at
+      ? "O administrador suspendeu temporariamente o acesso às funcionalidades do Melfy."
+      : expired
+        ? "O período autorizado terminou. Contacte o administrador para renovar o acesso."
+        : "A sua conta está criada, mas as funcionalidades ficam bloqueadas até o administrador confirmar o pagamento. Pague e envie os dados abaixo para validação.";
 
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-5 pb-8">

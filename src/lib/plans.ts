@@ -44,13 +44,23 @@ export function hasFeature(plan: PlanId, f: Feature): boolean {
   return PLANS[plan].features.includes(f);
 }
 
+export function hasSubscriptionAccess(
+  subscription: { status: string; expires_at: string | null } | null | undefined,
+  today: string,
+): boolean {
+  return Boolean(
+    subscription &&
+      subscription.status === "active" &&
+      (!subscription.expires_at || subscription.expires_at.slice(0, 10) >= today),
+  );
+}
+
 /** Plan in force today: expired or suspended subscriptions fall back to Pessoal (all advanced features locked). */
 export function effectivePlan(
   sub: { plan: string; status: string; expires_at: string | null } | null | undefined,
   today: string,
 ): PlanId {
-  if (!sub || sub.status !== "active") return "pessoal";
-  if (sub.expires_at && sub.expires_at < today) return "pessoal";
+  if (!hasSubscriptionAccess(sub, today)) return "pessoal";
   // "casa" is a retired plan id; treat it as Pessoal Avançado.
   return sub.plan === "avancado" || sub.plan === "casa" ? "avancado" : "pessoal";
 }
