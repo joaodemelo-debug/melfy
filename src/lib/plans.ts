@@ -60,7 +60,7 @@ export function effectivePlan(
   sub: { plan: string; status: string; expires_at: string | null } | null | undefined,
   today: string,
 ): PlanId {
-  if (!hasSubscriptionAccess(sub, today)) return "pessoal";
+  if (!sub || !hasSubscriptionAccess(sub, today)) return "pessoal";
   // "casa" is a retired plan id; treat it as Pessoal Avançado.
   return sub.plan === "avancado" || sub.plan === "casa" ? "avancado" : "pessoal";
 }

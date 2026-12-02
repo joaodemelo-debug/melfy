@@ -43,6 +43,13 @@
       "when": 1795439832486,
       "tag": "0005_preserve_signup_plan_suspended",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796215098245,
+      "tag": "0006_default_new_subscriptions_suspended",
+      "breakpoints": true
     }
   ]
 }
