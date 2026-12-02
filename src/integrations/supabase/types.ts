@@ -30,6 +30,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_color?: string
           account_icon?: string
@@ -72,6 +73,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           budget_id: string
           category_id: string
@@ -116,6 +118,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -144,6 +147,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -178,6 +182,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           amount: number
@@ -219,6 +224,7 @@ export type Database = {
           paid_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amount: number
@@ -274,6 +280,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -309,6 +316,7 @@ export type Database = {
           sent_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           notification_key: string
@@ -332,6 +340,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           daily_reminders_enabled?: boolean
           daily_times?: string[]
@@ -362,6 +371,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           advance_date?: string
           amount: number
@@ -395,6 +405,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -424,6 +435,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -459,6 +471,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           created_at?: string
@@ -503,6 +516,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string | null
@@ -543,6 +557,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           advance_id?: string | null
@@ -612,6 +627,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
