@@ -723,3 +723,10 @@ button.bg-primary:hover, a.bg-primary:hover { filter: brightness(1.04); box-shad
   color: #000000 !important;
   stroke: #000000 !important;
 }
+
+/* Evita o zoom automático do Safari ao focar campos com texto pequeno. */
+@media (max-width: 767px) {
+  :is(input, textarea, select) {
+    font-size: 16px !important;
+  }
+}
