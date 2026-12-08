@@ -730,3 +730,14 @@ button.bg-primary:hover, a.bg-primary:hover { filter: brightness(1.04); box-shad
     font-size: 16px !important;
   }
 }
+
+
+/* Oculta o selo Edit with Lovable */
+#lovable-badge,
+.lovable-badge,
+lovable-badge,
+[data-lovable-badge] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
