@@ -50,6 +50,10 @@ export function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+export function subscriptionReceiptPath(userId: string, fileName: string): string {
+  return `${userId}/subscriptions/${fileName}`;
+}
+
 export function isMzMobile(value: string): boolean {
   return /^8[4-7]\d{7}$/.test(digitsOnly(value));
 }
@@ -129,7 +133,7 @@ export function useSubmitReceipt() {
 
       if (input.file) {
         const extension = input.file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-        receiptPath = `subscriptions/${userId}/${crypto.randomUUID()}.${extension}`;
+        receiptPath = subscriptionReceiptPath(userId, `${crypto.randomUUID()}.${extension}`);
         const { error: uploadError } = await supabase.storage
           .from("receipts")
           .upload(receiptPath, input.file, { contentType: input.file.type, upsert: false });

@@ -359,6 +359,73 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_receipts: {
+        Row: {
+          admin_notes: string | null
+          amount: number
+          billing_cycle: string
+          created_at: string
+          id: string
+          payment_method: string
+          payment_phone: string
+          plan: string
+          receipt_path: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+          whatsapp_phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string | null
+          amount: number
+          billing_cycle: string
+          created_at?: string
+          id?: string
+          payment_method: string
+          payment_phone: string
+          plan: string
+          receipt_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id: string
+          whatsapp_phone: string
+        }
+        Update: {
+          admin_notes?: string | null
+          amount?: number
+          billing_cycle?: string
+          created_at?: string
+          id?: string
+          payment_method?: string
+          payment_phone?: string
+          plan?: string
+          receipt_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+          whatsapp_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_advances: {
         Row: {
           advance_date: string
@@ -647,6 +714,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_payment_receipt: {
+        Args: { _receipt_id: string }
+        Returns: string
+      }
       has_active_subscription: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -654,6 +725,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reject_payment_receipt: {
+        Args: { _reason: string; _receipt_id: string }
+        Returns: undefined
       }
     }
     Enums: {
