@@ -11,7 +11,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/app-shell";
-import { MelfyBrand } from "@/components/melfy-brand";
 import { NotificationCenter } from "@/components/notification-center";
 import { buildAlerts } from "@/lib/alerts";
 import {
@@ -116,9 +115,14 @@ function Dashboard() {
   return (
     <div className="space-y-5">
       <header className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <Link to="/inicio" aria-label="Melfy" className="min-w-0"><MelfyBrand className="text-xl [&_svg]:size-8" /></Link>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1 rounded-full border bg-card px-1 py-1">
+            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
+            <span className="tnum min-w-0 truncate px-1 text-center text-xs font-bold sm:text-sm">{period.label}</span>
+            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês seguinte" disabled={monthOffset >= 0} onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="size-4" /></Button>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle />
             <NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} />
             <Link to="/configuracoes" aria-label="Abrir perfil e definições" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#082f32] text-sm font-bold text-white shadow-sm ring-2 ring-white">
               {(name || user?.email || "M").trim().slice(0, 2).toUpperCase()}
@@ -130,18 +134,11 @@ function Dashboard() {
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Resumo financeiro</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-full border bg-card px-1.5 py-1">
-              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
-              <span className="tnum min-w-[130px] text-center text-sm font-bold">{period.label}</span>
-              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês seguinte" disabled={monthOffset >= 0} onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="size-4" /></Button>
-            </div>
-            <ThemeToggle />
-          </div>
+
         </div>
       </header>
 
-      <section className="relative isolate overflow-hidden rounded-3xl border border-lime-300/20 bg-gradient-to-br from-[#0b3c38] via-[#062d2e] to-[#08724e] p-5 text-white shadow-xl shadow-lime-950/10 sm:p-7">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-5 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
         <div className="relative">
