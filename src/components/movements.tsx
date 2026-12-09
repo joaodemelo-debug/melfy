@@ -139,7 +139,7 @@ function TransactionDialog({
   return (
     <>
     <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="transaction-form-dialog max-h-[calc(100dvh-1rem)] overflow-hidden sm:max-w-lg">
+      <DialogContent className="transaction-form-dialog w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-hidden p-4 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle>
             {tx ? "Editar" : "Nova"} {type === "expense" ? "despesa" : "receita"}
@@ -148,8 +148,8 @@ function TransactionDialog({
             Valor e categoria são o essencial. O resto é opcional.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid grid-cols-2 gap-x-3 gap-y-3">
-          <div className="space-y-1.5">
+        <form onSubmit={submit} className="grid grid-cols-2 items-start gap-x-3 gap-y-2.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="amount">Valor (MT)</Label>
             <Input
               id="amount"
@@ -158,14 +158,14 @@ function TransactionDialog({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0"
-              className="tnum text-2xl font-semibold"
+              className="tnum h-11 text-xl font-semibold"
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="col-span-2 min-w-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label>Categoria</Label>
-              <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2 text-primary" onClick={() => { setNewCategoryName(""); setCategoryDialogOpen(true); }}>
-                <Plus className="size-3.5" /> Criar categoria
+              <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 gap-1 px-2 text-xs text-primary" onClick={() => { setNewCategoryName(""); setCategoryDialogOpen(true); }}>
+                <Plus className="size-3.5" /> Nova
               </Button>
             </div>
             <Select value={categoryId} onValueChange={setCategoryId}>
@@ -184,15 +184,15 @@ function TransactionDialog({
           </div>
           <div className="min-w-0 space-y-1">
             <Label htmlFor="date">Data</Label>
-            <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input id="date" className="h-11 min-w-0" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="min-w-0 space-y-1">
+          <div className="col-span-2 min-w-0 space-y-1">
             <Label htmlFor="description">Descrição</Label>
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-lg" aria-hidden>
                 {emojiFor(description, catLabel, type)}
               </span>
-              <Input id="description" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} placeholder={type === "expense" ? "Ex.: Hambúrguer" : "Ex.: Salário"} />
+              <Input id="description" className="h-11 min-w-0" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} placeholder={type === "expense" ? "Ex.: Hambúrguer" : "Ex.: Salário"} />
             </div>
           </div>
           <div className="col-span-2"><AccountSelect value={accountId} onChange={setAccountId} /></div>
@@ -205,12 +205,12 @@ function TransactionDialog({
               <Switch checked={confirmed} onCheckedChange={setConfirmed} />
             </div>
           )}
-          <div className="min-w-0 space-y-1"><PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} /></div>
-          <div className="min-w-0 space-y-1">
+          <div className="col-span-2 min-w-0 space-y-1"><PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} /></div>
+          <div className="col-span-2 min-w-0 space-y-1">
             <Label htmlFor="notes">Observação</Label>
-            <Textarea id="notes" value={notes} maxLength={500} rows={1} onChange={(e) => setNotes(e.target.value)} />
+            <Textarea id="notes" className="min-h-9 resize-none" value={notes} maxLength={500} rows={1} onChange={(e) => setNotes(e.target.value)} />
           </div>
-          <DialogFooter className="col-span-2">
+          <DialogFooter className="col-span-2 flex-row gap-2 [&>button]:flex-1">
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancelar
             </Button>
