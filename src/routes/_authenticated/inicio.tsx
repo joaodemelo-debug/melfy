@@ -113,8 +113,8 @@ function Dashboard() {
     .toUpperCase();
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
+      <header className="space-y-2 sm:space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1 rounded-full border bg-card px-1 py-1">
             <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
@@ -132,13 +132,13 @@ function Dashboard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Resumo financeiro</h1>
+            
           </div>
 
         </div>
       </header>
 
-      <section className="relative isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-5 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-4 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
         <div className="relative">
@@ -176,8 +176,8 @@ function Dashboard() {
         <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} kind="income" />
       </div>
 
-      <section className="min-w-0 rounded-3xl border bg-card p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <section className="min-w-0 rounded-3xl border bg-card p-3 sm:p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
           <h2 className="font-bold">Últimas atividades</h2>
           <div className="flex items-center gap-2">
             <Select value={activityDays} onValueChange={setActivityDays}>
@@ -209,7 +209,7 @@ function Dashboard() {
               const movementEmoji = isTransfer ? "↔️" : emojiFor(transaction.description, categoryName, transaction.type);
               const tone = isTransfer ? "bg-violet-100 text-violet-700" : isIncome ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600";
               return (
-                <div key={transaction.id} className="flex min-w-0 items-center gap-3 py-3">
+                <div key={transaction.id} className="flex min-w-0 items-center gap-3 py-2.5 sm:py-3">
                   <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-xl", tone)} aria-hidden>{movementEmoji}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{typeLabel}</p>
@@ -217,7 +217,7 @@ function Dashboard() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className={cn("tnum text-sm font-bold", isTransfer ? "text-violet-700" : isIncome ? "text-emerald-600" : "text-rose-600")}>{isIncome ? "+" : "−"}{money(num(transaction.amount))}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{new Date(transaction.tx_date).toLocaleDateString("pt-PT", { day: "2-digit", month: "short" })}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{new Date(transaction.tx_date).toLocaleDateString("pt-PT", { day: "2-digit", month: "short" })} {transaction.created_at ? "· " + new Date(transaction.created_at).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : ""}</p>
                   </div>
                 </div>
               );
