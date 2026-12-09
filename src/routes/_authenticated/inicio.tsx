@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, HandCoins, Maximize2, Plus, ReceiptText } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -12,7 +11,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/app-shell";
-import { useMovements } from "@/components/movements";
 import { buildAlerts } from "@/lib/alerts";
 import {
   accountBalances,
@@ -62,8 +60,6 @@ function Dashboard() {
   const [activityDays, setActivityDays] = useState("7");
   const period = useMemo(() => monthPeriod(monthOffset), [monthOffset]);
   const hidden = usePrivacy();
-  const { openTransaction } = useMovements();
-
   const { data: user } = useCurrentUser();
   const { data: transactions = [] } = useTransactions();
   const { data: loans = [] } = useLoans();
@@ -84,17 +80,6 @@ function Dashboard() {
   const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
   const expense = inRange.filter((t) => t.type === "expense").reduce((s, t) => s + num(t.amount), 0);
   const result = income - expense;
-
-  const balance = totalAccounts;
-  const receivable = loans.reduce((s, l) => s + loanSummary(l, payments).pending, 0);
-  const forecast = totalAccounts + receivable;
-
-  const resultPercent = income > 0 ? Math.max(0, Math.min(100, Math.round((result / income) * 100))) : 0;
-
-  const pendingLoans = loans
-    .map((loan) => ({ loan, summary: loanSummary(loan, payments) }))
-    .filter((entry) => entry.summary.pending > 0)
-    .sort((a, b) => b.summary.pending - a.summary.pending);
 
   function categorySlices(kind: "expense" | "income") {
     const rows = inRange.filter((t) => t.type === kind);
@@ -130,9 +115,6 @@ function Dashboard() {
     .toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })
     .toUpperCase();
 
-  const ringRadius = 34;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-
   return (
     <div className="space-y-5">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -153,73 +135,37 @@ function Dashboard() {
             </Button>
           </div>
           <ThemeToggle />
-          <Button onClick={() => openTransaction("expense")} className="gap-2 rounded-full font-bold">
-            <Plus className="size-4" /> Nova transação
-          </Button>
         </div>
       </header>
 
-      <section className="rounded-3xl border bg-card p-5 sm:p-7">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)] lg:divide-x">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-muted-foreground">Saldo atual</p>
-            <p className="tnum mt-1 break-words text-4xl font-extrabold sm:text-5xl">{fmtMoney(totalAccounts, hidden)}</p>
-            <p className="mt-3 text-sm text-muted-foreground">Em {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Previsto no fim do mês <span className="tnum font-bold text-foreground">{fmtMoney(forecast, hidden)}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-5 lg:pl-10">
-            <div className="relative size-24 shrink-0">
-              <svg viewBox="0 0 80 80" className="size-full -rotate-90">
-                <circle cx="40" cy="40" r={ringRadius} fill="none" stroke="var(--color-muted)" strokeWidth="8" />
-                <circle
-                  cx="40"
-                  cy="40"
-                  r={ringRadius}
-                  fill="none"
-                  stroke={result >= 0 ? "var(--color-positive)" : "var(--color-destructive)"}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray={`${(ringCircumference * resultPercent) / 100} ${ringCircumference}`}
-                />
-              </svg>
-              <span className="tnum absolute inset-0 grid place-items-center text-sm font-extrabold">{resultPercent}%</span>
-            </div>
+      <section className="relative isolate overflow-hidden rounded-3xl border border-lime-300/20 bg-gradient-to-br from-[#84cc16] via-[#579b2b] to-[#174b38] p-5 text-white shadow-xl shadow-lime-950/10 sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
+        <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
+        <div className="relative">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-muted-foreground">Resultado do mês</p>
-              <p className={cn("tnum mt-1 text-2xl font-extrabold", result > 0 ? "text-positive" : result < 0 ? "text-destructive" : "text-foreground")}>
-                {fmtMoney(result, hidden)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {income === 0 ? "Nenhuma receita lançada no mês" : "Receitas menos despesas do mês"}
-              </p>
+              <p className="text-sm font-semibold text-white/80">Saldo total</p>
+              <p className="tnum mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{fmtMoney(totalAccounts, hidden)}</p>
+              <p className="mt-2 text-xs font-medium text-white/75">Total disponível em {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p>
             </div>
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/20 bg-white/10 shadow-inner sm:size-14">
+              <CreditCard className="size-6 text-white sm:size-7" />
+            </span>
           </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t pt-5 sm:gap-5 sm:pt-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-positive/10 text-positive sm:size-10"><ArrowDownLeft className="size-4 sm:size-5" /></span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">Receitas</p>
-                <p className="tnum break-words text-base font-extrabold text-positive sm:text-xl">{fmtMoney(income, hidden)}</p>
+          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:mt-7 sm:gap-6 sm:pt-5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-white/80">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15"><ArrowDownLeft className="size-4" /></span>
+                <p className="text-xs font-semibold">Receitas</p>
               </div>
+              <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(income, hidden)}</p>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-positive transition-[width]" style={{ width: `${income + expense > 0 ? (income / (income + expense)) * 100 : 0}%` }} />
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive sm:size-10"><ArrowUpRight className="size-4 sm:size-5" /></span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">Despesas</p>
-                <p className="tnum break-words text-base font-extrabold text-destructive sm:text-xl">{fmtMoney(expense, hidden)}</p>
+            <div className="min-w-0 border-l border-white/20 pl-3 sm:pl-6">
+              <div className="flex items-center gap-2 text-white/80">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15"><ArrowUpRight className="size-4" /></span>
+                <p className="text-xs font-semibold">Despesas</p>
               </div>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-destructive transition-[width]" style={{ width: `${income + expense > 0 ? (expense / (income + expense)) * 100 : 0}%` }} />
+              <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(expense, hidden)}</p>
             </div>
           </div>
         </div>
@@ -245,44 +191,7 @@ function Dashboard() {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="min-w-0 rounded-3xl border bg-card p-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-bold">A receber</h2>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="tnum">Pendente <span className="font-bold text-foreground">{fmtMoney(receivable, hidden)}</span></span>
-              <Link to="/emprestimos" aria-label="Abrir empréstimos" className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground hover:text-foreground"><Maximize2 className="size-3.5" /></Link>
-            </div>
-          </div>
-          {pendingLoans.length === 0 ? (
-            <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
-              <HandCoins className="mb-2 size-5 text-muted-foreground" />
-              <p className="text-sm font-medium">Nada por receber</p>
-              <p className="mt-1 text-xs text-muted-foreground">Os empréstimos pendentes aparecem aqui.</p>
-            </div>
-          ) : (
-            <div className="divide-y">
-              {pendingLoans.slice(0, 5).map(({ loan, summary }) => (
-                <div key={loan.id} className="flex min-w-0 items-center gap-3 py-2.5">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><HandCoins className="size-4" /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{loan.person_name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">Total {fmtMoney(loan.amount, hidden)}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="tnum text-sm font-bold">{fmtMoney(summary.pending, hidden)}</p>
-                    <Badge variant="secondary" className={cn("mt-0.5", summary.status === "Atrasado" && "bg-destructive/10 text-destructive", summary.status === "Parcial" && "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
-                      {summary.status}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <DonutPanel title="Despesas por categoria" total={expenseDonut.total} slices={expenseDonut.slices} hidden={hidden} />
         <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} />
       </div>
@@ -308,7 +217,7 @@ function Dashboard() {
           <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
             <ReceiptText className="mb-2 size-5 text-muted-foreground" />
             <p className="text-sm font-medium">Nenhum lançamento no período</p>
-            <p className="mt-1 text-xs text-muted-foreground">Use “Nova transação” para registar a primeira.</p>
+            <p className="mt-1 text-xs text-muted-foreground">As suas movimentações aparecerão aqui.</p>
           </div>
         ) : (
           <div className="divide-y">
@@ -342,16 +251,16 @@ function Dashboard() {
 
 function DonutPanel({ title, total, slices, hidden }: { title: string; total: number; slices: { name: string; value: number }[]; hidden: boolean }) {
   return (
-    <section className="min-w-0 rounded-3xl border bg-card p-5">
-      <h2 className="mb-4 font-bold">{title}</h2>
+    <section className="min-w-0 rounded-3xl border bg-card p-3 sm:p-5">
+      <h2 className="mb-3 min-h-10 text-xs font-bold leading-snug sm:mb-4 sm:min-h-0 sm:text-base">{title}</h2>
       {slices.length === 0 ? (
         <div className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed px-4 text-center">
           <p className="text-sm font-medium">Nada registado neste mês</p>
           <p className="mt-1 text-xs text-muted-foreground">Os lançamentos do mês aparecem aqui.</p>
         </div>
       ) : (
-        <div className="flex items-center gap-4">
-          <div className="relative h-[190px] w-[46%] shrink-0">
+        <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+          <div className="relative h-[104px] w-full max-w-[120px] shrink-0 sm:h-[190px] sm:w-[46%] sm:max-w-none">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={slices} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="95%" paddingAngle={2} strokeWidth={0}>
@@ -366,12 +275,12 @@ function DonutPanel({ title, total, slices, hidden }: { title: string; total: nu
               <span className="tnum mt-1 max-w-[90%] truncate text-base font-extrabold">{money(total)}</span>
             </div>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5 sm:gap-3">
             {slices.slice(0, 5).map((slice, index) => (
-              <div key={slice.name} className="flex min-w-0 items-center gap-2">
-                <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: DONUT_PALETTE[index % DONUT_PALETTE.length] }} />
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{slice.name}</span>
-                <span className="tnum shrink-0 text-xs font-bold">{money(slice.value)}<small className="ml-1 font-medium text-muted-foreground">{total > 0 ? `${Math.round((slice.value / total) * 100)}%` : ""}</small></span>
+              <div key={slice.name} className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                <span className="size-1.5 shrink-0 rounded-full sm:size-2" style={{ backgroundColor: DONUT_PALETTE[index % DONUT_PALETTE.length] }} />
+                <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground sm:text-xs">{slice.name}</span>
+                <span className="tnum shrink-0 text-[10px] font-bold sm:text-xs">{money(slice.value)}<small className="ml-0.5 font-medium text-muted-foreground sm:ml-1">{total > 0 ? `${Math.round((slice.value / total) * 100)}%` : ""}</small></span>
               </div>
             ))}
           </div>
