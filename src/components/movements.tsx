@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EXPENSE_METHODS } from "@/lib/period";
 import { emojiFor } from "@/lib/emoji";
 import { Switch } from "@/components/ui/switch";
 import { Camera, Plus } from "lucide-react";
@@ -118,7 +117,6 @@ function TransactionDialog({
   const [description, setDescription] = useState(tx?.description ?? "");
   const [date, setDate] = useState(tx?.tx_date ?? todayISO());
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
-  const [method, setMethod] = useState(tx?.method ?? NONE);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [accountId, setAccountId] = useState(tx?.account_id ?? NONE);
   const [confirmed, setConfirmed] = useState(tx?.confirmed ?? true);
@@ -142,13 +140,13 @@ function TransactionDialog({
         id: tx?.id,
         type,
         account_id: accountId === NONE ? null : accountId,
-        confirmed,
+        confirmed: type === "expense" ? true : confirmed,
         image_path,
         description: description.trim() || (type === "expense" ? "Despesa" : "Receita"),
         amount: value,
         tx_date: date,
         category_id: categoryId === NONE ? null : categoryId,
-        method: method === NONE ? null : method,
+        method: null,
         notes: notes.trim() || null,
       });
       toast.success(tx ? "Movimentação actualizada." : "Movimentação registada.");
@@ -163,7 +161,7 @@ function TransactionDialog({
   return (
     <>
     <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="transaction-form-dialog sm:max-w-md">
+      <DialogContent className="transaction-form-dialog max-h-[calc(100dvh-1rem)] overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {tx ? "Editar" : "Nova"} {type === "expense" ? "despesa" : "receita"}
@@ -172,7 +170,7 @@ function TransactionDialog({
             Valor e categoria são o essencial. O resto é opcional.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="grid grid-cols-2 gap-x-3 gap-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="amount">Valor (MT)</Label>
             <Input
@@ -206,27 +204,12 @@ function TransactionDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="contents">
             <div className="space-y-1.5">
               <Label htmlFor="date">Data</Label>
               <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
-            <div className="space-y-1.5">
-              <Label>Método</Label>
-              <Select value={method} onValueChange={setMethod}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Método" />
-                </SelectTrigger>
-                <SelectContent className="!border-gray-200 !bg-white !text-gray-900">
-                  <SelectItem value={NONE}>Não indicar</SelectItem>
-                  {EXPENSE_METHODS.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="description">Descrição</Label>
@@ -243,26 +226,22 @@ function TransactionDialog({
             />
             </div>
           </div>
-          <AccountSelect value={accountId} onChange={setAccountId} />
-          <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
-            <div>
-              <p className="text-sm font-medium">{type === "expense" ? "Pagamento confirmado" : "Dinheiro recebido"}</p>
-              <p className="text-xs text-muted-foreground">Desligue se ainda estiver por {type === "expense" ? "pagar" : "receber"}.</p>
+          <div className="col-span-2"><AccountSelect value={accountId} onChange={setAccountId} /></div>
+          {type === "income" && (
+            <div className="col-span-2 flex items-center justify-between rounded-lg border px-3 py-2">
+              <div>
+                <p className="text-sm font-medium">Dinheiro recebido</p>
+                <p className="text-xs text-muted-foreground">Desligue se ainda estiver por receber.</p>
+              </div>
+              <Switch checked={confirmed} onCheckedChange={setConfirmed} />
             </div>
-            <Switch checked={confirmed} onCheckedChange={setConfirmed} />
-          </div>
-          <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
-          <div className="space-y-1.5">
+          )}
+          <div className="min-w-0 space-y-1"><PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} /></div>
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="notes">Observação</Label>
-            <Textarea
-              id="notes"
-              value={notes}
-              maxLength={500}
-              rows={2}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+            <Textarea id="notes" value={notes} maxLength={500} rows={1} onChange={(e) => setNotes(e.target.value)} />
           </div>
-          <DialogFooter>
+          <DialogFooter className="col-span-2">
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancelar
             </Button>
