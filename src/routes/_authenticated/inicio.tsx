@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/inicio")({
   head: () => ({
     meta: [
       { title: "Início — Melfy" },
-      { name: "description", content: "Veja o seu saldo, receitas, despesas e valores a receber." },
+      { name: "description", content: "Veja o seu saldo, receitas, despesas e orçamento." },
       { property: "og:title", content: "Início — Melfy" },
       { property: "og:description", content: "Veja o seu saldo, receitas, despesas e valores a receber." },
       { property: "og:type", content: "website" },
