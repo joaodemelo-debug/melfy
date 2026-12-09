@@ -60,47 +60,47 @@
 
 :root, .dark {
   --radius: 1rem;
-  --overlay: oklch(0 0 0);
-  --balance-background: oklch(0.2 0.02 135);
-  --balance-foreground: oklch(0.98 0 0);
-  --balance-muted: oklch(0.72 0.02 135);
-  --shadow-panel: 0 1px 0 oklch(1 0 0 / 4%) inset;
-  --shadow-glow: 0 8px 28px oklch(0.88 0.23 128 / 28%);
-  --background: oklch(0.13 0.003 135);
-  --foreground: oklch(0.97 0 0);
-  --surface: oklch(0.18 0.004 135);
-  --card: oklch(0.18 0.004 135);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.2 0.004 135);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.89 0.23 128);
-  --primary-foreground: oklch(0.18 0.03 130);
-  --secondary: oklch(0.23 0.004 135);
-  --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.23 0.004 135);
-  --muted-foreground: oklch(0.7 0.006 135);
-  --accent: oklch(0.26 0.06 130);
-  --accent-foreground: oklch(0.89 0.23 128);
-  --destructive: oklch(0.64 0.22 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --positive: oklch(0.78 0.21 140);
-  --warning: oklch(0.8 0.15 75);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.89 0.23 128);
-  --chart-1: oklch(0.89 0.23 128);
-  --chart-2: oklch(0.64 0.22 25);
-  --chart-3: oklch(0.75 0.12 230);
-  --chart-4: oklch(0.6 0 0);
-  --chart-5: oklch(0.8 0.15 75);
-  --sidebar: oklch(0.11 0.003 135);
-  --sidebar-foreground: oklch(0.9 0 0);
-  --sidebar-primary: oklch(0.89 0.23 128);
-  --sidebar-primary-foreground: oklch(0.18 0.03 130);
-  --sidebar-accent: oklch(0.22 0.04 130);
-  --sidebar-accent-foreground: oklch(0.89 0.23 128);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.89 0.23 128);
+  --overlay: oklch(0.08 0.025 165);
+  --balance-background: #022c22;
+  --balance-foreground: #f0fdf4;
+  --balance-muted: #bbd8ca;
+  --shadow-panel: 0 1px 0 oklch(1 0 0 / 5%) inset;
+  --shadow-glow: 0 8px 28px oklch(0.48 0.13 160 / 24%);
+  --background: #061f1b;
+  --foreground: #ecfdf5;
+  --surface: #082a23;
+  --card: #0a332a;
+  --card-foreground: #ecfdf5;
+  --popover: #0b352c;
+  --popover-foreground: #ecfdf5;
+  --primary: #34d399;
+  --primary-foreground: #03251e;
+  --secondary: #103d33;
+  --secondary-foreground: #e5f7ee;
+  --muted: #10382f;
+  --muted-foreground: #a5c4b7;
+  --accent: #145343;
+  --accent-foreground: #d1fae5;
+  --destructive: #ef7777;
+  --destructive-foreground: #fff7f7;
+  --positive: #4ade80;
+  --warning: #fbbf24;
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: #34d399;
+  --chart-1: #34d399;
+  --chart-2: #fb7185;
+  --chart-3: #60a5fa;
+  --chart-4: #a78bfa;
+  --chart-5: #fbbf24;
+  --sidebar: #041a17;
+  --sidebar-foreground: #d9f4e8;
+  --sidebar-primary: #34d399;
+  --sidebar-primary-foreground: #03251e;
+  --sidebar-accent: #0d3b31;
+  --sidebar-accent-foreground: #d1fae5;
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: #34d399;
   color-scheme: dark;
 }
 
@@ -131,12 +131,12 @@
 .mobile-header { padding-top: calc(.75rem + env(safe-area-inset-top, 0px)); }
 .mobile-nav { padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); }
 .stat-card { box-shadow: var(--shadow-panel); }
-.stat-card-accent { background: var(--balance-background); border-color: var(--balance-background); }
+.stat-card-accent { background: linear-gradient(135deg, #064e3b 0%, #022c22 55%, #047857 100%); border-color: #0b6048; }
 .stat-card-accent .stat-value { color: var(--balance-foreground); }
 .stat-card-accent .text-muted-foreground { color: var(--balance-muted); }
 .stat-card-accent .stat-icon { background: color-mix(in oklch, var(--balance-foreground) 10%, transparent); }
 .app-main > *, .recharts-responsive-container { min-width: 0; }
-.public-site { background: radial-gradient(60rem 30rem at 85% -10%, oklch(0.89 0.23 128 / 12%), transparent 70%), var(--background); }
+.public-site { background: radial-gradient(60rem 30rem at 85% -10%, rgb(16 185 129 / 14%), transparent 70%), var(--background); }
 .melfy-hero { min-height: 580px; }
 .melfy-hero-wash { background: linear-gradient(90deg, var(--background) 30%, color-mix(in oklch, var(--background) 55%, transparent) 65%, color-mix(in oklch, var(--background) 20%, transparent)); }
 @media (min-width: 1600px) { .melfy-hero { min-height: 640px; } }
@@ -184,7 +184,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   }
 
   .app-main .rounded-xl.border.bg-card:hover {
-    border-color: color-mix(in oklch, var(--primary) 28%, var(--border));
+    border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
   }
 }
 
