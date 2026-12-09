@@ -12,7 +12,6 @@ import {
   ChevronDown,
   House,
   Landmark,
-  ListOrdered,
   LogOut,
   Menu,
   Plus,
