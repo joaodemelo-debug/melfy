@@ -11,7 +11,6 @@ export type LoanPayment = Database["public"]["Tables"]["loan_payments"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["Row"];
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];
-export type SavingsGoal = Database["public"]["Tables"]["savings_goals"]["Row"];
 export type HouseholdBill = Database["public"]["Tables"]["household_bills"]["Row"];
 export type Subscription = Database["public"]["Tables"]["subscriptions"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
@@ -162,7 +161,7 @@ export function useDeleteTransaction() {
 }
 
 export function useDeleteRow(
-  table: "transactions" | "loans" | "categories" | "accounts" | "savings_goals" | "household_bills",
+  table: "transactions" | "loans" | "categories" | "accounts" | "household_bills",
 ) {
   const invalidate = useInvalidateAll();
   return useMutation({
@@ -332,9 +331,9 @@ function stripId<T extends { id?: string | undefined }>(input: T): Omit<T, "id">
 }
 
 
-/* ---------- accounts, savings, household, plans ---------- */
+/* ---------- accounts, household bills, plans ---------- */
 
-function listQuery<T>(key: string, table: "accounts" | "savings_goals" | "household_bills") {
+function listQuery<T>(key: string, table: "accounts" | "household_bills") {
   return {
     queryKey: [key],
     queryFn: async (): Promise<T[]> => {
@@ -346,7 +345,6 @@ function listQuery<T>(key: string, table: "accounts" | "savings_goals" | "househ
 }
 
 export const useAccounts = () => useQuery(listQuery<Account>("accounts", "accounts"));
-export const useSavingsGoals = () => useQuery(listQuery<SavingsGoal>("savings_goals", "savings_goals"));
 export const useHouseholdBills = () => useQuery(listQuery<HouseholdBill>("household_bills", "household_bills"));
 
 export const ACCOUNT_TYPES: Record<string, { label: string; emoji: string }> = {
@@ -405,32 +403,6 @@ export function accountBalances(accounts: Account[], txs: Transaction[], payment
     if (p.account_id && map.has(p.account_id)) map.set(p.account_id, (map.get(p.account_id) ?? 0) + num(p.amount));
   }
   return map;
-}
-
-export function useSaveGoal() {
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (input: {
-      id?: string | undefined;
-      name: string;
-      emoji: string;
-      target_amount: number;
-      saved_amount: number;
-      target_date: string | null;
-      account_id: string | null;
-    }) => {
-      const user_id = await uid();
-      if (input.id) {
-        const { id, ...rest } = input;
-        const { error } = await supabase.from("savings_goals").update(rest).eq("id", id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("savings_goals").insert({ ...stripId(input), user_id });
-        if (error) throw error;
-      }
-    },
-    onSuccess: invalidate,
-  });
 }
 
 export function useSaveBill() {
