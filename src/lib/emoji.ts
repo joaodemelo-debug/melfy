@@ -41,9 +41,16 @@ const RULES: Array<[RegExp, string]> = [
 
 const CATEGORY: Record<string, string> = {
   "Alimentação": "🍽️",
-  Transporte: "🚕",
+  "Restaurante": "🍽️",
+  "Transporte": "🚕",
+  "Combustível": "⛽",
+  "Manutenção": "🔧",
   Casa: "🏠",
+  "Internet: "📶",
   "Internet/Telefone": "📶",
+  "Energia": "💡",
+  "Água": "🚰",
+  "Saúde": "💊",
   Roupas: "👕",
   Estudos: "📚",
   Trabalho: "💼",
@@ -53,6 +60,9 @@ const CATEGORY: Record<string, string> = {
   Compras: "🛍️",
   Investimentos: "📈",
   "Salário": "💰",
+  "Comissões": "🪙",
+  "Renda": "🏠",
+  "Educação": "📚",
   Freelance: "🧑‍💻",
   Venda: "🏷️",
   Presente: "🎁",
@@ -62,9 +72,14 @@ const CATEGORY: Record<string, string> = {
 
 /** Picks an emoji from the description first, then the category, then the type. */
 export function emojiFor(description: string, categoryName?: string | null, type?: string): string {
-  const d = description.toLowerCase();
+  const d = description.toLocaleLowerCase("pt");
+  const categoryKey = categoryName?.trim().toLocaleLowerCase("pt");
   for (const [re, e] of RULES) if (re.test(d)) return e;
   if (categoryName && CATEGORY[categoryName]) return CATEGORY[categoryName];
+  if (categoryKey) {
+    const match = Object.entries(CATEGORY).find(([name]) => name.toLocaleLowerCase("pt") === categoryKey);
+    if (match) return match[1];
+  }
   if (type === "income") return "💵";
   if (type === "expense") return "💸";
   return "🔁";
