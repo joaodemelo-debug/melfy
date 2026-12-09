@@ -204,26 +204,17 @@ function TransactionDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="contents">
-            <div className="space-y-1.5">
-              <Label htmlFor="date">Data</Label>
-              <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-div>
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor="date">Data</Label>
+            <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="description">Descrição</Label>
-            <div className="flex items-center gap-2">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-lg" aria-hidden>
-              {emojiFor(description, catLabel, type)}
-            </span>
-            <Input
-              id="description"
-              value={description}
-              maxLength={120}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={type === "expense" ? "Ex.: Hambúrguer" : "Ex.: Salário"}
-            />
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-lg" aria-hidden>
+                {emojiFor(description, catLabel, type)}
+              </span>
+              <Input id="description" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} placeholder={type === "expense" ? "Ex.: Hambúrguer" : "Ex.: Salário"} />
             </div>
           </div>
           <div className="col-span-2"><AccountSelect value={accountId} onChange={setAccountId} /></div>
