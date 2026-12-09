@@ -135,8 +135,8 @@ export function NotificationSettings() {
     </div>
     <div className="space-y-4 border-t pt-4">
       <div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Contas Fixas e Pagamentos</h3><p className="text-sm text-muted-foreground">Avisos um dia antes e no próprio dia do vencimento.</p></div><input aria-label="Ativar lembretes de contas fixas" type="checkbox" className="mt-1 size-5 accent-primary" checked={prefs.fixed_bills_reminders} onChange={e => patch({ fixed_bills_reminders: e.target.checked })} /></div>
-      <div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Empréstimos</h3><p className="text-sm text-muted-foreground">Avisos um dia antes e na data prevista de recebimento.</p></div><input aria-label="Ativar lembretes de empréstimos" type="checkbox" className="mt-1 size-5 accent-primary" checked={prefs.loans_reminders} onChange={e => patch({ loans_reminders: e.target.checked })} /></div>
+
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><p className="max-w-md text-xs text-muted-foreground">As notificações de vencimentos usam as despesas fixas ativas e a data prevista dos empréstimos registados no Melfy.</p><Button variant="outline" disabled={!subscribed || busy} onClick={() => void sendTest()}><Send className="mr-2 size-4" /> Enviar notificação de teste</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><p className="max-w-md text-xs text-muted-foreground">Os avisos de vencimento usam as despesas fixas ativas registadas no Melfy.</p><Button variant="outline" disabled={!subscribed || busy} onClick={() => void sendTest()}><Send className="mr-2 size-4" /> Enviar notificação de teste</Button></div>
   </section>;
 }
