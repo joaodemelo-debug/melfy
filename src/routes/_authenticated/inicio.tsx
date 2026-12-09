@@ -14,7 +14,6 @@ import { ThemeToggle } from "@/components/app-shell";
 import { buildAlerts } from "@/lib/alerts";
 import {
   accountBalances,
-  loanSummary,
   useAccounts,
   useBudgetCategories,
   useBudgets,
@@ -79,8 +78,6 @@ function Dashboard() {
   const inRange = confirmed.filter((t) => inPeriod(t.tx_date, period));
   const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
   const expense = inRange.filter((t) => t.type === "expense").reduce((s, t) => s + num(t.amount), 0);
-  const result = income - expense;
-
   function categorySlices(kind: "expense" | "income") {
     const rows = inRange.filter((t) => t.type === kind);
     const total = rows.reduce((s, t) => s + num(t.amount), 0);
@@ -171,26 +168,6 @@ function Dashboard() {
         </div>
       </section>
 
-      {alerts.length > 0 && (
-        <div className="space-y-2">
-          {alerts.map((a) => (
-            <div
-              key={a.id}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-sm",
-                a.level === "danger"
-                  ? "border-destructive/30 bg-destructive/5 text-destructive"
-                  : a.level === "warning"
-                    ? "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"
-                    : "text-muted-foreground",
-              )}
-            >
-              {a.text}
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <DonutPanel title="Despesas por categoria" total={expenseDonut.total} slices={expenseDonut.slices} hidden={hidden} />
         <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} />
@@ -245,6 +222,26 @@ function Dashboard() {
           </div>
         )}
       </section>
+      {alerts.length > 0 && (
+        <div className="space-y-2">
+          {alerts.map((a) => (
+            <div
+              key={a.id}
+              className={cn(
+                "rounded-lg border px-3 py-2 text-sm",
+                a.level === "danger"
+                  ? "border-destructive/30 bg-destructive/5 text-destructive"
+                  : a.level === "warning"
+                    ? "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400"
+                    : "text-muted-foreground",
+              )}
+            >
+              {a.text}
+            </div>
+          ))}
+        </div>
+      )}
+
     </div>
   );
 }
