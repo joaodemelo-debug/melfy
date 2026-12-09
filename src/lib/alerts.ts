@@ -1,41 +1,18 @@
-import { loanSummary, type Budget, type BudgetCategory, type Category, type Loan, type LoanPayment, type Transaction } from "./data";
-import { daysBetween, money, num, todayISO } from "./format";
+import { type Budget, type BudgetCategory, type Category, type Transaction } from "./data";
+import { money, num, todayISO } from "./format";
 import { monthStartISO } from "./period";
 
 export type Alert = { id: string; level: "info" | "warning" | "danger"; text: string };
 
 export function buildAlerts(args: {
-  loans: Loan[];
-  payments: LoanPayment[];
   transactions: Transaction[];
   categories: Category[];
   budget?: Budget | undefined;
   budgetCategories: BudgetCategory[];
 }): Alert[] {
-  const { loans, payments, transactions, categories, budget, budgetCategories } = args;
+  const { transactions, categories, budget, budgetCategories } = args;
   const alerts: Alert[] = [];
   const today = todayISO();
-
-  for (const loan of loans) {
-    const { status, pending } = loanSummary(loan, payments);
-    if (status === "Pago") continue;
-    if (status === "Atrasado") {
-      alerts.push({
-        id: `loan-late-${loan.id}`,
-        level: "danger",
-        text: `${loan.person_name} está atrasado: faltam ${money(pending)}.`,
-      });
-    } else if (loan.due_date) {
-      const days = daysBetween(today, loan.due_date);
-      if (days >= 0 && days <= 7) {
-        alerts.push({
-          id: `loan-soon-${loan.id}`,
-          level: "warning",
-          text: `${loan.person_name} deve pagar ${money(pending)} ${days === 0 ? "hoje" : `em ${days} dia(s)`}.`,
-        });
-      }
-    }
-  }
 
   const monthStart = monthStartISO();
   const monthExpenses = transactions.filter(
