@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ArrowLeftRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText, Utensils } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -28,6 +28,7 @@ import { money, monthLabel, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { inPeriod, type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
+import { emojiFor } from "@/lib/emoji";
 
 export const Route = createFileRoute("/_authenticated/inicio")({
   staticData: { sitemap: false },
@@ -127,8 +128,7 @@ function Dashboard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Bem-vindo de volta, <span className="text-primary">{name || "bem-vindo"}!</span></h1>
-            <p className="mt-1 text-sm text-muted-foreground">Aqui está um resumo da sua vida financeira.</p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Resumo financeiro</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 rounded-full border bg-card px-1.5 py-1">
@@ -209,11 +209,11 @@ function Dashboard() {
               const isTransfer = transaction.type === "transfer_in" || transaction.type === "transfer_out";
               const isIncome = transaction.type === "income";
               const typeLabel = isTransfer ? "Transferência enviada" : isIncome ? "Receita registada" : "Despesa registada";
-              const MovementIcon = isTransfer ? ArrowLeftRight : isIncome ? ArrowUp : Utensils;
+              const movementEmoji = isTransfer ? "↔️" : emojiFor(transaction.description, categoryName, transaction.type);
               const tone = isTransfer ? "bg-violet-100 text-violet-700" : isIncome ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600";
               return (
                 <div key={transaction.id} className="flex min-w-0 items-center gap-3 py-3">
-                  <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", tone)}><MovementIcon className="size-5" /></span>
+                  <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-xl", tone)} aria-hidden>{movementEmoji}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{typeLabel}</p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{transaction.description || categoryName || typeLabel}</p>
