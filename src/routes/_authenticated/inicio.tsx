@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -11,6 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/app-shell";
+import { MelfyBrand } from "@/components/melfy-brand";
+import { NotificationCenter } from "@/components/notification-center";
 import { buildAlerts } from "@/lib/alerts";
 import {
   accountBalances,
@@ -23,7 +25,6 @@ import {
   useTransactions,
 } from "@/lib/data";
 import { money, monthLabel, num } from "@/lib/format";
-import { emojiFor } from "@/lib/emoji";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { inPeriod, type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,8 @@ export const Route = createFileRoute("/_authenticated/inicio")({
   component: Dashboard,
 });
 
-const DONUT_PALETTE = ["#84cc16", "#4b9e68", "#e5ad38", "#79a9d8", "#dd7777"];
+const EXPENSE_PALETTE = ["#f0445f", "#ff9638", "#9254de", "#3488f5", "#e5ad38"];
+const INCOME_PALETTE = ["#18b66a", "#3488f5", "#9254de", "#16a085", "#84cc16"];
 
 function monthPeriod(offset: number): Period {
   const now = new Date();
@@ -112,28 +114,34 @@ function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Olá, <span className="text-primary">{name || "bem-vindo"}</span>
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border bg-card px-1.5 py-1">
-            <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}>
-              <ChevronLeft className="size-4" />
-            </Button>
-            <span className="tnum min-w-[130px] text-center text-sm font-bold">{period.label}</span>
-            <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês seguinte" disabled={monthOffset >= 0} onClick={() => setMonthOffset((o) => o + 1)}>
-              <ChevronRight className="size-4" />
-            </Button>
+      <header className="space-y-5">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/inicio" aria-label="Melfy" className="min-w-0"><MelfyBrand className="text-xl [&_svg]:size-8" /></Link>
+          <div className="flex items-center gap-2">
+            <NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} />
+            <Link to="/configuracoes" aria-label="Abrir perfil e definições" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#082f32] text-sm font-bold text-white shadow-sm ring-2 ring-white">
+              {(name || user?.email || "M").trim().slice(0, 2).toUpperCase()}
+            </Link>
           </div>
-          <ThemeToggle />
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Bem-vindo de volta, <span className="text-primary">{name || "bem-vindo"}!</span></h1>
+            <p className="mt-1 text-sm text-muted-foreground">Aqui está um resumo da sua vida financeira.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-full border bg-card px-1.5 py-1">
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
+              <span className="tnum min-w-[130px] text-center text-sm font-bold">{period.label}</span>
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Mês seguinte" disabled={monthOffset >= 0} onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="size-4" /></Button>
+            </div>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
-      <section className="relative isolate overflow-hidden rounded-3xl border border-lime-300/20 bg-gradient-to-br from-[#84cc16] via-[#579b2b] to-[#174b38] p-5 text-white shadow-xl shadow-lime-950/10 sm:p-7">
+      <section className="relative isolate overflow-hidden rounded-3xl border border-lime-300/20 bg-gradient-to-br from-[#0b3c38] via-[#062d2e] to-[#08724e] p-5 text-white shadow-xl shadow-lime-950/10 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
         <div className="relative">
@@ -150,14 +158,14 @@ function Dashboard() {
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:mt-7 sm:gap-6 sm:pt-5">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-white/80">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15"><ArrowDownLeft className="size-4" /></span>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"><ArrowUp className="size-5" /></span>
                 <p className="text-xs font-semibold">Receitas</p>
               </div>
               <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(income, hidden)}</p>
             </div>
             <div className="min-w-0 border-l border-white/20 pl-3 sm:pl-6">
               <div className="flex items-center gap-2 text-white/80">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15"><ArrowUpRight className="size-4" /></span>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pink-500 text-white"><ArrowDown className="size-5" /></span>
                 <p className="text-xs font-semibold">Despesas</p>
               </div>
               <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(expense, hidden)}</p>
@@ -199,21 +207,21 @@ function Dashboard() {
             {activities.map((transaction) => {
               const categoryName = categories.find((c) => c.id === transaction.category_id)?.name ?? null;
               const isTransfer = transaction.type === "transfer_in" || transaction.type === "transfer_out";
-              const isPositive = transaction.type === "income" || transaction.type === "transfer_in";
-              const typeLabel = isTransfer ? "Transferência" : transaction.type === "income" ? "Receita" : "Despesa";
+              const isIncome = transaction.type === "income";
+              const typeLabel = isTransfer ? "Transferência enviada" : isIncome ? "Receita registada" : "Despesa registada";
+              const MovementIcon = isTransfer ? ArrowLeftRight : isIncome ? ArrowUp : Utensils;
+              const tone = isTransfer ? "bg-violet-100 text-violet-700" : isIncome ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600";
               return (
                 <div key={transaction.id} className="flex min-w-0 items-center gap-3 py-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-lg">{emojiFor(transaction.description ?? "", categoryName, transaction.type)}</span>
+                  <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", tone)}><MovementIcon className="size-5" /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{transaction.description || typeLabel}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{categoryName ?? typeLabel}</p>
+                    <p className="truncate text-sm font-semibold">{typeLabel}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{transaction.description || categoryName || typeLabel}</p>
                   </div>
-                  <span className={cn("shrink-0 rounded-md px-2 py-1 text-[10px] font-bold", isTransfer ? "bg-primary/10 text-primary" : transaction.type === "income" ? "bg-positive/10 text-positive" : "bg-destructive/10 text-destructive")}>
-                    {typeLabel}
-                  </span>
-                  <p className={cn("tnum shrink-0 text-sm font-bold", isPositive ? "text-positive" : "text-foreground")}>
-                    {isPositive ? "+" : "−"}{money(num(transaction.amount))}
-                  </p>
+                  <div className="shrink-0 text-right">
+                    <p className={cn("tnum text-sm font-bold", isTransfer ? "text-violet-700" : isIncome ? "text-emerald-600" : "text-rose-600")}>{isIncome ? "+" : "−"}{money(num(transaction.amount))}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{new Date(transaction.tx_date).toLocaleDateString("pt-PT", { day: "2-digit", month: "short" })}</p>
+                  </div>
                 </div>
               );
             })}
@@ -244,7 +252,8 @@ function Dashboard() {
   );
 }
 
-function DonutPanel({ title, total, slices, hidden }: { title: string; total: number; slices: { name: string; value: number }[]; hidden: boolean }) {
+function DonutPanel({ title, total, slices, hidden, kind }: { title: string; total: number; slices: { name: string; value: number }[]; hidden: boolean; kind: "income" | "expense" }) {
+  const palette = kind === "income" ? INCOME_PALETTE : EXPENSE_PALETTE;
   return (
     <section className="min-w-0 rounded-3xl border bg-card p-3 sm:p-5">
       <h2 className="mb-3 min-h-10 text-xs font-bold leading-snug sm:mb-4 sm:min-h-0 sm:text-base">{title}</h2>
@@ -260,7 +269,7 @@ function DonutPanel({ title, total, slices, hidden }: { title: string; total: nu
               <PieChart>
                 <Pie data={slices} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="95%" paddingAngle={2} strokeWidth={0}>
                   {slices.slice(0, 5).map((slice, index) => (
-                    <Cell key={slice.name} fill={DONUT_PALETTE[index % DONUT_PALETTE.length]} />
+                    <Cell key={slice.name} fill={palette[index % palette.length]} />
                   ))}
                 </Pie>
               </PieChart>
