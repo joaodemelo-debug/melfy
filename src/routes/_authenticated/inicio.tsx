@@ -20,7 +20,6 @@ import {
   useCategories,
   useCurrentUser,
   useLoanPayments,
-  useLoans,
   useTransactions,
 } from "@/lib/data";
 import { money, monthLabel, num } from "@/lib/format";
@@ -61,7 +60,6 @@ function Dashboard() {
   const hidden = usePrivacy();
   const { data: user } = useCurrentUser();
   const { data: transactions = [] } = useTransactions();
-  const { data: loans = [] } = useLoans();
   const { data: payments = [] } = useLoanPayments();
   const { data: categories = [] } = useCategories();
   const { data: accounts = [] } = useAccounts();
@@ -97,7 +95,7 @@ function Dashboard() {
   const expenseDonut = useMemo(() => categorySlices("expense"), [inRange, categories]);
   const incomeDonut = useMemo(() => categorySlices("income"), [inRange, categories]);
 
-  const alerts = buildAlerts({ loans, payments, transactions, categories, budget: budgets.find((b) => b.month === period.from.slice(0, 8) + "01"), budgetCategories });
+  const alerts = buildAlerts({ transactions, categories, budget: budgets.find((b) => b.month === period.from.slice(0, 8) + "01"), budgetCategories });
 
   const activities = useMemo(() => {
     const days = Number(activityDays);
