@@ -15,7 +15,6 @@ import {
   ListOrdered,
   LogOut,
   Menu,
-  PiggyBank,
   Plus,
   Settings,
   Tags,
@@ -56,13 +55,11 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: "Cadastros",
+    label: "Gestão",
     items: [
+      { to: "/contas", label: "Contas e Carteiras", icon: Landmark },
       { to: "/categorias", label: "Categorias", icon: Tags },
-      { to: "/contas", label: "Contas", icon: Landmark },
       { to: "/emprestimos", label: "Empréstimos", icon: HandCoins },
-      { to: "/adiantamentos", label: "Adiantamentos", icon: PiggyBank },
-      { to: "/casa", label: "Despesas fixas", icon: House },
     ],
   },
   {
@@ -234,7 +231,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: ()
       ))}
       {isAdmin && (
         <nav className="space-y-1">
-          {!collapsed && <p className="px-3 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/80">Gestão</p>}
+          {!collapsed && <p className="px-3 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/80">Administração</p>}
           {collapsed && <div className="mx-3 border-t border-sidebar-border pt-3" />}
           <Link
             to="/admin"
@@ -391,7 +388,7 @@ function PrivacyToggle({ wide = false }: { wide?: boolean }) {
 }
 
 export function QuickAdd({ compact = false, floating = false }: { compact?: boolean; floating?: boolean }) {
-  const { openTransaction, openLoan, openAdvance } = useMovements();
+  const { openTransaction, openLoan } = useMovements();
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
   return (
@@ -411,9 +408,6 @@ export function QuickAdd({ compact = false, floating = false }: { compact?: bool
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openLoan()}>
           <HandCoins className="size-4" /> Novo empréstimo
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => openAdvance()}>
-          <PiggyBank className="size-4" /> Novo adiantamento
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
