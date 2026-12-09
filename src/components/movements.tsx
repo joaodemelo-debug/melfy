@@ -23,20 +23,15 @@ import {
 import { emojiFor } from "@/lib/emoji";
 import { Switch } from "@/components/ui/switch";
 import { Camera, Plus } from "lucide-react";
-import { todayISO, num, money } from "@/lib/format";
+import { todayISO, num } from "@/lib/format";
 import {
-  useAddLoanPayment,
   useCategories,
-  useLoanPayments,
-  useSaveLoan,
   useSaveTransaction,
   useSaveCategory,
   useAccounts,
   usePlan,
   uploadReceipt,
   ACCOUNT_TYPES,
-  loanSummary,
-  type Loan,
   type Transaction,
 } from "@/lib/data";
 
@@ -44,8 +39,6 @@ type TxType = "income" | "expense";
 
 type Ctx = {
   openTransaction: (type: TxType, tx?: Transaction) => void;
-  openLoan: (loan?: Loan) => void;
-  openPayment: (loan: Loan) => void;
 };
 
 const MovementsContext = createContext<Ctx | null>(null);
@@ -61,14 +54,10 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
     open: false,
     type: "expense",
   });
-  const [loanState, setLoanState] = useState<{ open: boolean; loan?: Loan | undefined }>({ open: false });
-  const [payState, setPayState] = useState<{ open: boolean; loan?: Loan | undefined }>({ open: false });
 
   const value = useMemo<Ctx>(
     () => ({
       openTransaction: (type, tx) => setTxState({ open: true, type, tx }),
-      openLoan: (loan) => setLoanState({ open: true, loan }),
-      openPayment: (loan) => setPayState({ open: true, loan }),
     }),
     [],
   );
@@ -80,17 +69,6 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
         key={`tx-${txState.tx?.id ?? txState.type}-${String(txState.open)}`}
         state={txState}
         onClose={() => setTxState((s) => ({ ...s, open: false }))}
-      />
-      <LoanDialog
-        key={`loan-${loanState.loan?.id ?? "new"}-${String(loanState.open)}`}
-        state={loanState}
-        onClose={() => setLoanState({ open: false })}
-      />
-
-      <PaymentDialog
-        key={`pay-${payState.loan?.id ?? "new"}-${String(payState.open)}`}
-        state={payState}
-        onClose={() => setPayState({ open: false })}
       />
     </MovementsContext.Provider>
   );
@@ -285,219 +263,6 @@ function TransactionDialog({
       </DialogContent>
     </Dialog>
     </>
-  );
-}
-
-function LoanDialog({
-  state,
-  onClose,
-}: {
-  state: { open: boolean; loan?: Loan | undefined };
-  onClose: () => void;
-}) {
-  const save = useSaveLoan();
-  const loan = state.loan;
-  const [person, setPerson] = useState(loan?.person_name ?? "");
-  const [amount, setAmount] = useState(loan ? String(num(loan.amount)) : "");
-  const [loanDate, setLoanDate] = useState(loan?.loan_date ?? todayISO());
-  const [dueDate, setDueDate] = useState(loan?.due_date ?? "");
-  const [reason, setReason] = useState(loan?.reason ?? "");
-  const [notes, setNotes] = useState(loan?.notes ?? "");
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const value = Number(amount.replace(",", "."));
-    if (!person.trim()) { toast.error("Indique o nome da pessoa."); return; }
-    if (!Number.isFinite(value) || value <= 0) { toast.error("Indique um valor válido."); return; }
-    try {
-      await save.mutateAsync({
-        id: loan?.id,
-        person_name: person.trim(),
-        amount: value,
-        loan_date: loanDate,
-        due_date: dueDate || null,
-        reason: reason.trim() || null,
-        notes: notes.trim() || null,
-      });
-      toast.success(loan ? "Empréstimo actualizado." : "Empréstimo registado.");
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
-    }
-  }
-
-  return (
-    <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{loan ? "Editar empréstimo" : "Novo empréstimo"}</DialogTitle>
-          <DialogDescription>Dinheiro que emprestou a outra pessoa.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="person">Nome da pessoa</Label>
-            <Input
-              id="person"
-              value={person}
-              maxLength={80}
-              autoFocus
-              onChange={(e) => setPerson(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="loan-amount">Valor emprestado (MT)</Label>
-            <Input
-              id="loan-amount"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="tnum text-xl font-semibold"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="loan-date">Data</Label>
-              <Input
-                id="loan-date"
-                type="date"
-                value={loanDate}
-                onChange={(e) => setLoanDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="due-date">Previsão de pagamento</Label>
-              <Input
-                id="due-date"
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reason">Motivo</Label>
-            <Input
-              id="reason"
-              value={reason}
-              maxLength={120}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="loan-notes">Observação</Label>
-            <Textarea
-              id="loan-notes"
-              rows={2}
-              maxLength={500}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              Guardar
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PaymentDialog({
-  state,
-  onClose,
-}: {
-  state: { open: boolean; loan?: Loan | undefined };
-  onClose: () => void;
-}) {
-  const add = useAddLoanPayment();
-  const { data: payments = [] } = useLoanPayments();
-  const loan = state.loan;
-  const summary = loan ? loanSummary(loan, payments) : null;
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(todayISO());
-  const [notes, setNotes] = useState("");
-  const [accountId, setAccountId] = useState(NONE);
-  const [file, setFile] = useState<File | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!loan) return;
-    const value = Number(amount.replace(",", "."));
-    if (!Number.isFinite(value) || value <= 0) { toast.error("Indique um valor válido."); return; }
-    try {
-      await add.mutateAsync({
-        loan_id: loan.id,
-        amount: value,
-        paid_at: date,
-        notes: notes.trim() || null,
-        account_id: accountId === NONE ? null : accountId,
-        image_path: file ? await uploadReceipt(file) : null,
-      });
-      toast.success("Recebimento confirmado. ✅");
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
-    }
-  }
-
-  return (
-    <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Confirmar recebimento</DialogTitle>
-          <DialogDescription>
-            {loan?.person_name}
-            {summary ? ` — falta ${money(summary.pending)}` : ""}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-amount">Valor recebido (MT)</Label>
-            <Input
-              id="pay-amount"
-              autoFocus
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="tnum text-xl font-semibold"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-date">Data</Label>
-            <Input
-              id="pay-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-notes">Observação</Label>
-            <Input
-              id="pay-notes"
-              maxLength={200}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-          <AccountSelect value={accountId} onChange={setAccountId} />
-          <PhotoPicker file={file} onFile={setFile} />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={add.isPending}>
-              Guardar
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 
