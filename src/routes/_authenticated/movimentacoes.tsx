@@ -18,7 +18,7 @@ import { dateLabel, money, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { buildPeriod, inPeriod, type PeriodKey } from "@/lib/period";
 import { cn } from "@/lib/utils";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useDeleteRow, useDeleteLoanPayment, useDeleteTransaction } from "@/lib/data";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -78,7 +78,7 @@ function MovementsPage() {
   const accName = (id: string | null) => accounts.find((a) => a.id === id)?.name;
 
   const items = useMemo(() => {
-    const list: { id: string; date: string; kind: Kind; title: string; sub: string; amount: number; demo: boolean; emoji: string; accountId: string | null; pending?: boolean; source: any }[] = [];
+    const list: { id: string; date: string; time: string | null; kind: Kind; title: string; sub: string; amount: number; demo: boolean; emoji: string; accountId: string | null; pending?: boolean; source: any }[] = [];
     for (const t of transactions) {
       if (t.type === "transfer_in") continue;
       const isTransfer = t.type === "transfer_out";
@@ -88,6 +88,7 @@ function MovementsPage() {
         id: `t-${t.id}`,
         source: t,
         date: t.tx_date,
+        time: t.created_at ?? null,
         kind: isTransfer ? "transfer" : (t.type as Kind),
         title: t.description,
         sub: isTransfer
@@ -105,6 +106,7 @@ function MovementsPage() {
         id: `l-${l.id}`,
         source: l,
         date: l.loan_date,
+        time: l.created_at ?? null,
         kind: "loan",
         title: `Emprestado a ${l.person_name}`,
         sub: l.reason ?? "",
@@ -120,6 +122,7 @@ function MovementsPage() {
         id: `p-${p.id}`,
         source: p,
         date: p.paid_at,
+        time: p.created_at ?? null,
         kind: "loan_payment",
         title: `Pagamento de ${loan?.person_name ?? "empréstimo"}`,
         sub: p.notes ?? "",
@@ -137,7 +140,7 @@ function MovementsPage() {
       inPeriod(i.date, period) &&
       (kind === "all" || i.kind === kind) &&
       (accountFilter === "all" || (accountFilter === "none" ? i.accountId === null : i.accountId === accountFilter)) &&
-      (search.trim() === "" || i.title.toLowerCase().includes(search.trim().toLowerCase())),
+      (search.trim() === "" || [i.title, i.sub, accName(i.accountId) ?? "", KIND_LABEL[i.kind]].some((value) => value.toLocaleLowerCase("pt").includes(search.trim().toLocaleLowerCase("pt")))),
   );
 
   const groups = useMemo(() => {
@@ -154,39 +157,33 @@ function MovementsPage() {
     <div>
       <PageHeader title="Movimentações" subtitle={period.label} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <PeriodPicker value={key} onChange={setKey} from={from} to={to} onFrom={setFrom} onTo={setTo} />
-        <Select value={kind} onValueChange={(v) => setKind(v as "all" | Kind)}>
-          <SelectTrigger className="w-[210px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os tipos</SelectItem>
-            {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
-              <SelectItem key={k} value={k}>
-                {KIND_LABEL[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={accountFilter} onValueChange={setAccountFilter}>
-          <SelectTrigger className="w-[210px]">
-            <SelectValue placeholder="Todas as contas" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas as contas</SelectItem>
-            {accounts.map((account) => (
-              <SelectItem key={account.id} value={account.id}>{account.name}</SelectItem>
-            ))}
-            <SelectItem value="none">Sem conta associada</SelectItem>
-          </SelectContent>
-        </Select>
-        <Input
-          placeholder="Pesquisar…"
-          className="w-[200px]"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="mb-4 grid gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodPicker value={key} onChange={setKey} from={from} to={to} onFrom={setFrom} onTo={setTo} />
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
+            <Select value={kind} onValueChange={(v) => setKind(v as "all" | Kind)}>
+              <SelectTrigger className="w-full min-w-0 sm:w-[190px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os tipos</SelectItem>
+                {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <SelectItem key={k} value={k}>{KIND_LABEL[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <SelectTrigger className="w-full min-w-0 sm:w-[190px]"><SelectValue placeholder="Todas as contas" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as contas</SelectItem>
+                {accounts.map((account) => <SelectItem key={account.id} value={account.id}>{account.name}</SelectItem>)}
+                <SelectItem value="none">Sem conta associada</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="relative w-full">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Pesquisar por descrição, categoria ou conta…" className="h-11 w-full pl-9 pr-10"
+            value={search} onChange={(e) => setSearch(e.target.value)} />
+          {search && <Button type="button" variant="ghost" size="icon" aria-label="Limpar pesquisa" className="absolute right-1 top-1/2 size-9 -translate-y-1/2" onClick={() => setSearch("")}><X className="size-4" /></Button>}
+        </div>
       </div>
 
       {filtered.length === 0 && (
@@ -213,7 +210,7 @@ function MovementsPage() {
                       {i.pending && <Badge variant="outline">por confirmar</Badge>}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {i.sub ? i.sub : dateLabel(i.date)}
+                      {[i.sub || dateLabel(i.date), i.time ? new Date(i.time).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
