@@ -46,7 +46,7 @@ const CATEGORY: Record<string, string> = {
   "Combustível": "⛽",
   "Manutenção": "🔧",
   Casa: "🏠",
-  "Internet: "📶",
+  "Internet": "📶",
   "Internet/Telefone": "📶",
   "Energia": "💡",
   "Água": "🚰",
@@ -74,12 +74,12 @@ const CATEGORY: Record<string, string> = {
 export function emojiFor(description: string, categoryName?: string | null, type?: string): string {
   const d = description.toLocaleLowerCase("pt");
   const categoryKey = categoryName?.trim().toLocaleLowerCase("pt");
-  for (const [re, e] of RULES) if (re.test(d)) return e;
   if (categoryName && CATEGORY[categoryName]) return CATEGORY[categoryName];
   if (categoryKey) {
     const match = Object.entries(CATEGORY).find(([name]) => name.toLocaleLowerCase("pt") === categoryKey);
     if (match) return match[1];
   }
+  for (const [re, e] of RULES) if (re.test(d)) return e;
   if (type === "income") return "💵";
   if (type === "expense") return "💸";
   return "🔁";
