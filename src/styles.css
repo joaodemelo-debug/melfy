@@ -741,3 +741,11 @@ lovable-badge,
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+
+/* Layout de ecrã completo e áreas seguras no iPhone (notch, status bar e indicador inferior). */
+.app-shell-root { min-height: 100vh; min-height: 100dvh; }
+@supports (padding: env(safe-area-inset-top)) {
+  .mobile-header { padding-top: calc(.75rem + env(safe-area-inset-top)); }
+  .mobile-nav { padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
+}
