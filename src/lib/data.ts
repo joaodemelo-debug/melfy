@@ -8,7 +8,6 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 export type Loan = Database["public"]["Tables"]["loans"]["Row"];
 export type LoanPayment = Database["public"]["Tables"]["loan_payments"]["Row"];
-export type Advance = Database["public"]["Tables"]["personal_advances"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["Row"];
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];
@@ -84,20 +83,6 @@ export function useLoanPayments() {
   });
 }
 
-export function useAdvances() {
-  return useQuery({
-    queryKey: ["advances"],
-    queryFn: async (): Promise<Advance[]> => {
-      const { data, error } = await supabase
-        .from("personal_advances")
-        .select("*")
-        .order("advance_date", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-}
-
 export function useBudgets() {
   return useQuery({
     queryKey: ["budgets"],
@@ -136,7 +121,6 @@ type TxInput = {
   category_id: string | null;
   method: string | null;
   notes: string | null;
-  advance_id?: string | null;
   account_id?: string | null;
   image_path?: string | null;
   confirmed?: boolean;
@@ -178,7 +162,7 @@ export function useDeleteTransaction() {
 }
 
 export function useDeleteRow(
-  table: "transactions" | "loans" | "personal_advances" | "categories" | "accounts" | "savings_goals" | "household_bills",
+  table: "transactions" | "loans" | "categories" | "accounts" | "savings_goals" | "household_bills",
 ) {
   const invalidate = useInvalidateAll();
   return useMutation({
@@ -243,32 +227,6 @@ export function useDeleteLoanPayment() {
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("loan_payments").delete().eq("id", id);
       if (error) throw error;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-type AdvanceInput = {
-  id?: string | undefined;
-  purpose: string;
-  amount: number;
-  advance_date: string;
-  notes: string | null;
-};
-
-export function useSaveAdvance() {
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (input: AdvanceInput) => {
-      const user_id = await uid();
-      if (input.id) {
-        const { id, ...rest } = input;
-        const { error } = await supabase.from("personal_advances").update(rest).eq("id", id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("personal_advances").insert({ ...stripId(input), user_id });
-        if (error) throw error;
-      }
     },
     onSuccess: invalidate,
   });
@@ -345,7 +303,6 @@ export function useClearDemoData() {
       await supabase.from("loan_payments").delete().eq("is_demo", true);
       await supabase.from("transactions").delete().eq("is_demo", true);
       await supabase.from("loans").delete().eq("is_demo", true);
-      await supabase.from("personal_advances").delete().eq("is_demo", true);
     },
     onSuccess: invalidate,
   });
@@ -367,14 +324,6 @@ export function loanSummary(loan: Loan, payments: LoanPayment[]) {
   else if (loan.due_date && loan.due_date < today) status = "Atrasado";
   else if (paid > 0) status = "Parcial";
   return { paid, pending, total, status };
-}
-
-export function advanceSummary(advance: Advance, transactions: Transaction[]) {
-  const used = transactions
-    .filter((t) => t.advance_id === advance.id && t.type === "expense")
-    .reduce((s, t) => s + num(t.amount), 0);
-  const total = num(advance.amount);
-  return { used, total, remaining: Math.max(total - used, 0) };
 }
 
 function stripId<T extends { id?: string | undefined }>(input: T): Omit<T, "id"> {
