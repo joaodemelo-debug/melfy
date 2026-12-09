@@ -9,6 +9,7 @@ import {
   BarChart3,
   ChevronsLeft,
   ChevronsRight,
+  ChevronDown,
   House,
   Landmark,
   ListOrdered,
@@ -40,6 +41,7 @@ import { setPrivacy, usePrivacy } from "@/lib/privacy";
 import { useIsAdmin, usePlan, useCurrentUser } from "@/lib/data";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const NAV_GROUPS = [
   {
@@ -139,7 +141,7 @@ function Shell({ children }: { children: ReactNode }) {
                 <SheetTitle className="sr-only">Menu</SheetTitle>
                 <div className="flex h-full flex-col bg-sidebar">
                   <Brand collapsed={false} />
-                  <NavList collapsed={false} onNavigate={() => setMobileOpen(false)} />
+                  <NavList collapsed={false} mobile onNavigate={() => setMobileOpen(false)} />
                   <Footer collapsed={false} />
                 </div>
               </SheetContent>
@@ -175,78 +177,79 @@ function Brand({ collapsed }: { collapsed: boolean }) {
     );
   }
   return (
-    <div className="flex items-center gap-3 px-5 py-7">
-      <div className="leading-tight">
-        <Link to="/inicio"><MelfyBrand /></Link>
+    <div className="relative z-10 flex shrink-0 items-center gap-3 bg-sidebar px-5 py-7 [isolation:isolate]">
+      <div className="min-w-0 leading-tight">
+        <Link to="/inicio" className="block whitespace-nowrap"><MelfyBrand /></Link>
         <p className="mt-2 text-xs text-muted-foreground">O seu dinheiro, com clareza.</p>
       </div>
     </div>
   );
 }
 
-function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
+function NavList({ collapsed, mobile = false, onNavigate }: { collapsed: boolean; mobile?: boolean; onNavigate: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: isAdmin } = useIsAdmin();
   const { hasAccess, isAdmin: planAdmin } = usePlan();
-  const visible = hasAccess || isAdmin || planAdmin
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ Painel: true, Gestão: true, Conta: true });
+  const available = hasAccess || isAdmin || planAdmin
     ? NAV_GROUPS
     : NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.to === "/planos" || item.to === "/configuracoes") }));
+  const visible = available.map((group) => ({
+    ...group,
+    items: mobile
+      ? group.label === "Painel"
+        ? group.items.filter((item) => item.to === "/relatorios")
+        : group.label === "Gestão"
+          ? group.items.filter((item) => item.to !== "/contas")
+          : group.items
+      : group.items,
+  })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 pb-4">
-      {visible.map((group) => (
-        <div key={group.label}>
-          {!collapsed && (
-            <p className="px-3 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/80">{group.label}</p>
-          )}
-          {collapsed && <div className="mx-3 border-t border-sidebar-border pt-3 first:border-0" />}
-          <nav className="space-y-1">
-            {group.items.map((item) => {
-              const active = pathname.startsWith(item.to);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  title={collapsed ? item.label : undefined}
-                  className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors",
-                    active
-                      ? "bg-accent font-bold text-accent-foreground"
-                      : "font-medium text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-                    collapsed && "justify-center px-0",
-                  )}
-                >
-                  <item.icon className="size-[18px] shrink-0" />
-                  {!collapsed && item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      ))}
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-4 pt-2">
+      {visible.map((group) => {
+        const GroupIcon = group.label === "Painel" ? BarChart3 : group.label === "Gestão" ? Landmark : Settings;
+        const isOpen = !!openGroups[group.label];
+        return (
+          <Collapsible key={group.label} open={isOpen} onOpenChange={(open) => setOpenGroups((old) => ({ ...old, [group.label]: open }))}>
+            <section className={cn("overflow-hidden rounded-2xl border border-sidebar-border bg-background/45", collapsed && "rounded-xl")}>
+              <CollapsibleTrigger asChild>
+                <button type="button" aria-label={collapsed ? group.label : undefined} className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-sm font-bold text-sidebar-foreground hover:bg-sidebar-accent/50">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <GroupIcon className="size-4 shrink-0 text-primary" />
+                    {!collapsed && <span>{group.label}</span>}
+                  </span>
+                  {!collapsed && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />}
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <nav className="grid justify-items-center gap-1 px-2 pb-2">
+                  {group.items.map((item) => {
+                    const active = pathname.startsWith(item.to);
+                    return (
+                      <Link key={item.to} to={item.to} onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        title={collapsed ? item.label : undefined}
+                        className={cn("flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-2 text-center text-xs font-semibold transition-colors",
+                          active ? "bg-accent font-bold text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+                          collapsed && "px-0")}>
+                        <item.icon className="size-4 shrink-0" />
+                        {!collapsed && <span>{item.label}</span>}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </CollapsibleContent>
+            </section>
+          </Collapsible>
+        );
+      })}
       {isAdmin && (
-        <nav className="space-y-1">
-          {!collapsed && <p className="px-3 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/80">Administração</p>}
-          {collapsed && <div className="mx-3 border-t border-sidebar-border pt-3" />}
-          <Link
-            to="/admin"
-            onClick={onNavigate}
-            title={collapsed ? "Administração" : undefined}
-            aria-current={pathname.startsWith("/admin") ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors",
-              pathname.startsWith("/admin")
-                ? "bg-accent font-bold text-accent-foreground"
-                : "font-medium text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-              collapsed && "justify-center px-0",
-            )}
-          >
-            <Shield className="size-[18px] shrink-0" />
-            {!collapsed && "Administração"}
-          </Link>
-        </nav>
+        <Link to="/admin" onClick={onNavigate} aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+          className={cn("flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-sidebar-border px-3 text-xs font-bold",
+            pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60")}>
+          <Shield className="size-4" />{!collapsed && "Administração"}
+        </Link>
       )}
     </div>
   );
