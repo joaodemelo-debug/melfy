@@ -114,7 +114,7 @@ function Dashboard() {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      <header className="space-y-2 sm:space-y-5">
+      <header className="space-y-2 sm:space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1 rounded-full border bg-card px-1 py-1">
             <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
@@ -129,13 +129,7 @@ function Dashboard() {
             </Link>
           </div>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
-            
-          </div>
-
-        </div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
       </header>
 
       <section className="relative isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-4 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
