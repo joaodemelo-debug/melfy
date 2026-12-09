@@ -52,7 +52,7 @@ const KIND_LABEL: Record<Kind, string> = {
 
 function MovementsPage() {
   const hidden = usePrivacy();
-  const { openTransaction, openLoan } = useMovements();
+  const { openTransaction } = useMovements();
   const deleteTransaction = useDeleteTransaction();
   const deleteLoan = useDeleteRow("loans");
   const deletePayment = useDeleteLoanPayment();
@@ -238,10 +238,6 @@ function MovementsPage() {
                   <DropdownMenuContent align="end">
                     {i.kind === "income" || i.kind === "expense" ? (
                       <DropdownMenuItem onClick={() => openTransaction(i.kind as "income" | "expense", i.source)}>
-                        <Pencil className="mr-2 size-4" /> Editar
-                      </DropdownMenuItem>
-                    ) : i.kind === "loan" ? (
-                      <DropdownMenuItem onClick={() => openLoan(i.source)}>
                         <Pencil className="mr-2 size-4" /> Editar
                       </DropdownMenuItem>
                     ) : null}

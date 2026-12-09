@@ -6,6 +6,7 @@ import { effectivePlan, hasFeature, hasSubscriptionAccess, ACCOUNT_LIMIT, type F
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
+export type Loan = Database["public"]["Tables"]["loans"]["Row"];
 export type LoanPayment = Database["public"]["Tables"]["loan_payments"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["Row"];
@@ -61,6 +62,20 @@ export function useLoanPayments() {
         .from("loan_payments")
         .select("*")
         .order("paid_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useLoans() {
+  return useQuery({
+    queryKey: ["loans"],
+    queryFn: async (): Promise<Loan[]> => {
+      const { data, error } = await supabase
+        .from("loans")
+        .select("*")
+        .order("loan_date", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -146,12 +161,23 @@ export function useDeleteTransaction() {
 }
 
 export function useDeleteRow(
-  table: "transactions" | "categories" | "accounts" | "household_bills",
+  table: "transactions" | "categories" | "accounts" | "household_bills" | "loans",
 ) {
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteLoanPayment() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("loan_payments").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: invalidate,
