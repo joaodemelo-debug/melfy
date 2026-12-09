@@ -27,10 +27,8 @@ import { Camera, Plus } from "lucide-react";
 import { todayISO, num, money } from "@/lib/format";
 import {
   useAddLoanPayment,
-  useAdvances,
   useCategories,
   useLoanPayments,
-  useSaveAdvance,
   useSaveLoan,
   useSaveTransaction,
   useSaveCategory,
@@ -39,7 +37,6 @@ import {
   uploadReceipt,
   ACCOUNT_TYPES,
   loanSummary,
-  type Advance,
   type Loan,
   type Transaction,
 } from "@/lib/data";
@@ -49,7 +46,6 @@ type TxType = "income" | "expense";
 type Ctx = {
   openTransaction: (type: TxType, tx?: Transaction) => void;
   openLoan: (loan?: Loan) => void;
-  openAdvance: (advance?: Advance) => void;
   openPayment: (loan: Loan) => void;
 };
 
@@ -67,14 +63,12 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
     type: "expense",
   });
   const [loanState, setLoanState] = useState<{ open: boolean; loan?: Loan | undefined }>({ open: false });
-  const [advState, setAdvState] = useState<{ open: boolean; advance?: Advance | undefined }>({ open: false });
   const [payState, setPayState] = useState<{ open: boolean; loan?: Loan | undefined }>({ open: false });
 
   const value = useMemo<Ctx>(
     () => ({
       openTransaction: (type, tx) => setTxState({ open: true, type, tx }),
       openLoan: (loan) => setLoanState({ open: true, loan }),
-      openAdvance: (advance) => setAdvState({ open: true, advance }),
       openPayment: (loan) => setPayState({ open: true, loan }),
     }),
     [],
@@ -93,11 +87,7 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
         state={loanState}
         onClose={() => setLoanState({ open: false })}
       />
-      <AdvanceDialog
-        key={`adv-${advState.advance?.id ?? "new"}-${String(advState.open)}`}
-        state={advState}
-        onClose={() => setAdvState({ open: false })}
-      />
+
       <PaymentDialog
         key={`pay-${payState.loan?.id ?? "new"}-${String(payState.open)}`}
         state={payState}
@@ -117,7 +107,6 @@ function TransactionDialog({
   onClose: () => void;
 }) {
   const { data: categories = [] } = useCategories();
-  const { data: advances = [] } = useAdvances();
   const save = useSaveTransaction();
   const saveCategory = useSaveCategory();
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
@@ -131,7 +120,6 @@ function TransactionDialog({
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
   const [method, setMethod] = useState(tx?.method ?? NONE);
   const [notes, setNotes] = useState(tx?.notes ?? "");
-  const [advanceId, setAdvanceId] = useState(tx?.advance_id ?? NONE);
   const [accountId, setAccountId] = useState(tx?.account_id ?? NONE);
   const [confirmed, setConfirmed] = useState(tx?.confirmed ?? true);
   const [file, setFile] = useState<File | null>(null);
@@ -162,7 +150,6 @@ function TransactionDialog({
         category_id: categoryId === NONE ? null : categoryId,
         method: method === NONE ? null : method,
         notes: notes.trim() || null,
-        advance_id: type === "expense" && advanceId !== NONE ? advanceId : null,
       });
       toast.success(tx ? "Movimentação actualizada." : "Movimentação registada.");
       onClose();
@@ -265,24 +252,6 @@ function TransactionDialog({
             <Switch checked={confirmed} onCheckedChange={setConfirmed} />
           </div>
           <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
-          {type === "expense" && advances.length > 0 && (
-            <div className="space-y-1.5">
-              <Label>Adiantamento pessoal (opcional)</Label>
-              <Select value={advanceId} onValueChange={setAdvanceId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Nenhum" />
-                </SelectTrigger>
-                <SelectContent className="!border-gray-200 !bg-white !text-gray-900">
-                  <SelectItem value={NONE}>Nenhum</SelectItem>
-                  {advances.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.purpose} — {money(a.amount)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           <div className="space-y-1.5">
             <Label htmlFor="notes">Observação</Label>
             <Textarea
@@ -448,105 +417,6 @@ function LoanDialog({
             <Label htmlFor="loan-notes">Observação</Label>
             <Textarea
               id="loan-notes"
-              rows={2}
-              maxLength={500}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              Guardar
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AdvanceDialog({
-  state,
-  onClose,
-}: {
-  state: { open: boolean; advance?: Advance | undefined };
-  onClose: () => void;
-}) {
-  const save = useSaveAdvance();
-  const advance = state.advance;
-  const [purpose, setPurpose] = useState(advance?.purpose ?? "");
-  const [amount, setAmount] = useState(advance ? String(num(advance.amount)) : "");
-  const [date, setDate] = useState(advance?.advance_date ?? todayISO());
-  const [notes, setNotes] = useState(advance?.notes ?? "");
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const value = Number(amount.replace(",", "."));
-    if (!purpose.trim()) { toast.error("Indique a finalidade."); return; }
-    if (!Number.isFinite(value) || value <= 0) { toast.error("Indique um valor válido."); return; }
-    try {
-      await save.mutateAsync({
-        id: advance?.id,
-        purpose: purpose.trim(),
-        amount: value,
-        advance_date: date,
-        notes: notes.trim() || null,
-      });
-      toast.success(advance ? "Adiantamento actualizado." : "Adiantamento criado.");
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
-    }
-  }
-
-  return (
-    <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{advance ? "Editar adiantamento" : "Novo adiantamento pessoal"}</DialogTitle>
-          <DialogDescription>
-            Dinheiro reservado do seu próprio orçamento. Só conta como despesa quando registar onde
-            foi gasto.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="purpose">Finalidade</Label>
-            <Input
-              id="purpose"
-              autoFocus
-              maxLength={120}
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-              placeholder="Ex.: Comprar equipamento"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="adv-amount">Valor (MT)</Label>
-            <Input
-              id="adv-amount"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="tnum text-xl font-semibold"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="adv-date">Data</Label>
-            <Input
-              id="adv-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="adv-notes">Observações</Label>
-            <Textarea
-              id="adv-notes"
               rows={2}
               maxLength={500}
               value={notes}
