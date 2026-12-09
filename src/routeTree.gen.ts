@@ -175,7 +175,6 @@ export interface FileRoutesByTo {
   '/movimentacoes': typeof AuthenticatedMovimentacoesRoute
   '/orcamento': typeof AuthenticatedOrcamentoRoute
   '/planos': typeof AuthenticatedPlanosRoute
-  '/poupanca': typeof AuthenticatedPoupancaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
