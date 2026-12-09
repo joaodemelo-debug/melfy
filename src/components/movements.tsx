@@ -21,7 +21,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { emojiFor } from "@/lib/emoji";
-import { Switch } from "@/components/ui/switch";
 import { Camera, Plus } from "lucide-react";
 import { todayISO, num } from "@/lib/format";
 import {
@@ -97,7 +96,6 @@ function TransactionDialog({
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [accountId, setAccountId] = useState(tx?.account_id ?? NONE);
-  const [confirmed, setConfirmed] = useState(tx?.confirmed ?? true);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const catLabel = categories.find((c) => c.id === categoryId)?.name;
@@ -118,7 +116,7 @@ function TransactionDialog({
         id: tx?.id,
         type,
         account_id: accountId === NONE ? null : accountId,
-        confirmed: type === "expense" ? true : confirmed,
+        confirmed: true,
         image_path,
         description: description.trim() || (type === "expense" ? "Despesa" : "Receita"),
         amount: value,
@@ -161,6 +159,10 @@ function TransactionDialog({
               className="tnum h-11 text-xl font-semibold"
             />
           </div>
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor="date">Data</Label>
+            <Input id="date" className="h-11 min-w-0 w-full px-2 text-sm" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
           <div className="col-span-2 min-w-0 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label>Categoria</Label>
@@ -182,10 +184,6 @@ function TransactionDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="min-w-0 space-y-1">
-            <Label htmlFor="date">Data</Label>
-            <Input id="date" className="h-11 min-w-0" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
           <div className="col-span-2 min-w-0 space-y-1">
             <Label htmlFor="description">Descrição</Label>
             <div className="flex min-w-0 items-center gap-2">
@@ -196,15 +194,6 @@ function TransactionDialog({
             </div>
           </div>
           <div className="col-span-2"><AccountSelect value={accountId} onChange={setAccountId} /></div>
-          {type === "income" && (
-            <div className="col-span-2 flex items-center justify-between rounded-lg border px-3 py-2">
-              <div>
-                <p className="text-sm font-medium">Dinheiro recebido</p>
-                <p className="text-xs text-muted-foreground">Desligue se ainda estiver por receber.</p>
-              </div>
-              <Switch checked={confirmed} onCheckedChange={setConfirmed} />
-            </div>
-          )}
           <div className="col-span-2 min-w-0 space-y-1"><PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} /></div>
           <div className="col-span-2 min-w-0 space-y-1">
             <Label htmlFor="notes">Observação</Label>
