@@ -749,3 +749,14 @@ lovable-badge,
   .mobile-header { padding-top: calc(.75rem + env(safe-area-inset-top)); }
   .mobile-nav { padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
 }
+
+
+/* Ajustes globais de visibilidade e camadas da interface */
+html, body, #root { width: 100%; min-width: 0; }
+body { overflow-x: hidden; }
+.app-shell-root { min-width: 0; overflow-x: clip; }
+.app-shell-root aside { isolation: isolate; }
+.app-shell-root aside > :first-child { position: relative; z-index: 5; flex-shrink: 0; background: var(--sidebar); }
+.app-shell-root .mobile-header { isolation: isolate; }
+.app-main, .app-main > * { min-width: 0; }
+.app-shell-root [data-radix-popper-content-wrapper] { z-index: 70 !important; }
