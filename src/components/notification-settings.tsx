@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Preferences = { daily_reminders_enabled: boolean; daily_times: string[]; fixed_bills_reminders: boolean; loans_reminders: boolean };
-const DEFAULTS: Preferences = { daily_reminders_enabled: true, daily_times: ["12:30", "20:00"], fixed_bills_reminders: true, loans_reminders: true };
+type Preferences = { daily_reminders_enabled: boolean; daily_times: string[]; fixed_bills_reminders: boolean };
+const DEFAULTS: Preferences = { daily_reminders_enabled: true, daily_times: ["12:30", "20:00"], fixed_bills_reminders: true };
 const VAPID_KEY = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env["VITE_VAPID_PUBLIC_KEY"];
 
 function decodeKey(value: string) {
@@ -40,7 +40,7 @@ export function NotificationSettings() {
       ]);
       if (!alive) return;
       if (error) toast.error("Não foi possível carregar as preferências de notificações.");
-      if (data) setPrefs({ daily_reminders_enabled: data.daily_reminders_enabled, daily_times: data.daily_times?.length ? data.daily_times : DEFAULTS.daily_times, fixed_bills_reminders: data.fixed_bills_reminders, loans_reminders: data.loans_reminders });
+      if (data) setPrefs({ daily_reminders_enabled: data.daily_reminders_enabled, daily_times: data.daily_times?.length ? data.daily_times : DEFAULTS.daily_times, fixed_bills_reminders: data.fixed_bills_reminders });
       setSubscribed(Boolean(pushRows?.length));
       if ("Notification" in window) setPermission(Notification.permission);
       setLoading(false);
@@ -51,7 +51,7 @@ export function NotificationSettings() {
   async function save(next: Preferences) {
     if (!user) return;
     setPrefs(next);
-    const { error } = await supabase.from("notification_preferences").upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() });
+    const { error } = await supabase.from("notification_preferences").upsert({ user_id: user.id, ...next, loans_reminders: false, updated_at: new Date().toISOString() });
     if (error) { toast.error(error.message); return; }
     toast.success("Preferências guardadas.");
   }
