@@ -27,7 +27,6 @@ import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedMovimentacoesRouteImport } from './routes/_authenticated/movimentacoes'
 import { Route as AuthenticatedOrcamentoRouteImport } from './routes/_authenticated/orcamento'
 import { Route as AuthenticatedPlanosRouteImport } from './routes/_authenticated/planos'
-import { Route as AuthenticatedPoupancaRouteImport } from './routes/_authenticated/poupanca'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as ApiPublicJobsMelfyNotificationsRouteImport } from './routes/api/public/jobs/melfy-notifications'
 
@@ -125,11 +124,6 @@ const AuthenticatedPlanosRoute = AuthenticatedPlanosRouteImport.update({
   path: '/planos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedPoupancaRoute = AuthenticatedPoupancaRouteImport.update({
-  id: '/poupanca',
-  path: '/poupanca',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -160,7 +154,6 @@ export interface FileRoutesByFullPath {
   '/movimentacoes': typeof AuthenticatedMovimentacoesRoute
   '/orcamento': typeof AuthenticatedOrcamentoRoute
   '/planos': typeof AuthenticatedPlanosRoute
-  '/poupanca': typeof AuthenticatedPoupancaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
@@ -206,7 +199,6 @@ export interface FileRoutesById {
   '/_authenticated/movimentacoes': typeof AuthenticatedMovimentacoesRoute
   '/_authenticated/orcamento': typeof AuthenticatedOrcamentoRoute
   '/_authenticated/planos': typeof AuthenticatedPlanosRoute
-  '/_authenticated/poupanca': typeof AuthenticatedPoupancaRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
@@ -230,7 +222,6 @@ export interface FileRouteTypes {
     | '/movimentacoes'
     | '/orcamento'
     | '/planos'
-    | '/poupanca'
     | '/relatorios'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesByTo: FileRoutesByTo
@@ -252,7 +243,6 @@ export interface FileRouteTypes {
     | '/movimentacoes'
     | '/orcamento'
     | '/planos'
-    | '/poupanca'
     | '/relatorios'
     | '/api/public/jobs/melfy-notifications'
   id:
@@ -275,7 +265,6 @@ export interface FileRouteTypes {
     | '/_authenticated/movimentacoes'
     | '/_authenticated/orcamento'
     | '/_authenticated/planos'
-    | '/_authenticated/poupanca'
     | '/_authenticated/relatorios'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesById: FileRoutesById
@@ -420,13 +409,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlanosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/poupanca': {
-      id: '/_authenticated/poupanca'
-      path: '/poupanca'
-      fullPath: '/poupanca'
-      preLoaderRoute: typeof AuthenticatedPoupancaRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/relatorios': {
       id: '/_authenticated/relatorios'
       path: '/relatorios'
@@ -457,7 +439,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMovimentacoesRoute: typeof AuthenticatedMovimentacoesRoute
   AuthenticatedOrcamentoRoute: typeof AuthenticatedOrcamentoRoute
   AuthenticatedPlanosRoute: typeof AuthenticatedPlanosRoute
-  AuthenticatedPoupancaRoute: typeof AuthenticatedPoupancaRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
 }
 
@@ -474,7 +455,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMovimentacoesRoute: AuthenticatedMovimentacoesRoute,
   AuthenticatedOrcamentoRoute: AuthenticatedOrcamentoRoute,
   AuthenticatedPlanosRoute: AuthenticatedPlanosRoute,
-  AuthenticatedPoupancaRoute: AuthenticatedPoupancaRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
 }
 
