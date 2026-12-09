@@ -15,7 +15,6 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as FuncionalidadesRouteImport } from './routes/funcionalidades'
 import { Route as PrecosRouteImport } from './routes/precos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as AuthenticatedAdiantamentosRouteImport } from './routes/_authenticated/adiantamentos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCasaRouteImport } from './routes/_authenticated/casa'
 import { Route as AuthenticatedCategoriasRouteImport } from './routes/_authenticated/categorias'
@@ -61,10 +60,6 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdiantamentosRoute =
-  AuthenticatedAdiantamentosRouteImport.update({
-    id: '/adiantamentos',
-    path: '/adiantamentos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -153,7 +148,6 @@ export interface FileRoutesByFullPath {
   '/funcionalidades': typeof FuncionalidadesRoute
   '/precos': typeof PrecosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/adiantamentos': typeof AuthenticatedAdiantamentosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/casa': typeof AuthenticatedCasaRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
@@ -176,7 +170,6 @@ export interface FileRoutesByTo {
   '/funcionalidades': typeof FuncionalidadesRoute
   '/precos': typeof PrecosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/adiantamentos': typeof AuthenticatedAdiantamentosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/casa': typeof AuthenticatedCasaRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
@@ -201,7 +194,6 @@ export interface FileRoutesById {
   '/funcionalidades': typeof FuncionalidadesRoute
   '/precos': typeof PrecosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/_authenticated/adiantamentos': typeof AuthenticatedAdiantamentosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/casa': typeof AuthenticatedCasaRoute
   '/_authenticated/categorias': typeof AuthenticatedCategoriasRoute
@@ -226,7 +218,6 @@ export interface FileRouteTypes {
     | '/funcionalidades'
     | '/precos'
     | '/sitemap.xml'
-    | '/adiantamentos'
     | '/admin'
     | '/casa'
     | '/categorias'
@@ -249,7 +240,6 @@ export interface FileRouteTypes {
     | '/funcionalidades'
     | '/precos'
     | '/sitemap.xml'
-    | '/adiantamentos'
     | '/admin'
     | '/casa'
     | '/categorias'
@@ -273,7 +263,6 @@ export interface FileRouteTypes {
     | '/funcionalidades'
     | '/precos'
     | '/sitemap.xml'
-    | '/_authenticated/adiantamentos'
     | '/_authenticated/admin'
     | '/_authenticated/casa'
     | '/_authenticated/categorias'
@@ -345,11 +334,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/adiantamentos': {
-      id: '/_authenticated/adiantamentos'
-      path: '/adiantamentos'
-      fullPath: '/adiantamentos'
-      preLoaderRoute: typeof AuthenticatedAdiantamentosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin': {
@@ -461,7 +445,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedAdiantamentosRoute: typeof AuthenticatedAdiantamentosRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCasaRoute: typeof AuthenticatedCasaRoute
   AuthenticatedCategoriasRoute: typeof AuthenticatedCategoriasRoute
@@ -479,7 +462,6 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedAdiantamentosRoute: AuthenticatedAdiantamentosRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCasaRoute: AuthenticatedCasaRoute,
   AuthenticatedCategoriasRoute: AuthenticatedCategoriasRoute,
