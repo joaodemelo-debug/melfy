@@ -302,7 +302,7 @@ export function useTransfer() {
   });
 }
 
-/** Balance per account: initial + confirmed income/transfers in − confirmed expenses/transfers out + loan payments received. */
+/** Saldo por conta: saldo inicial + movimentos confirmados e recebimentos históricos registados. */
 export function accountBalances(accounts: Account[], txs: Transaction[], payments: LoanPayment[]) {
   const map = new Map<string, number>(accounts.map((a) => [a.id, num(a.initial_balance)]));
   for (const t of txs) {
