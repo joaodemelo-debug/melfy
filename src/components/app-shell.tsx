@@ -22,7 +22,6 @@ import {
   Eye,
   EyeOff,
   Shield,
-  Coins,
   Target,
   Moon,
   Sun,
@@ -51,7 +50,6 @@ const NAV_GROUPS = [
       { to: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
       { to: "/orcamento", label: "Orçamento", icon: Target },
       { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
-      { to: "/poupanca", label: "Poupança", icon: Coins },
     ],
   },
   {
@@ -60,6 +58,7 @@ const NAV_GROUPS = [
       { to: "/contas", label: "Contas e Carteiras", icon: Landmark },
       { to: "/categorias", label: "Categorias", icon: Tags },
       { to: "/emprestimos", label: "Empréstimos", icon: HandCoins },
+      { to: "/casa", label: "Despesas Fixas / Casa", icon: House },
     ],
   },
   {
