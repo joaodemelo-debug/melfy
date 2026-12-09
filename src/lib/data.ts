@@ -6,7 +6,6 @@ import { effectivePlan, hasFeature, hasSubscriptionAccess, ACCOUNT_LIMIT, type F
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
-export type Loan = Database["public"]["Tables"]["loans"]["Row"];
 export type LoanPayment = Database["public"]["Tables"]["loan_payments"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["Row"];
@@ -48,20 +47,6 @@ export function useTransactions() {
         .select("*")
         .order("tx_date", { ascending: false })
         .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-}
-
-export function useLoans() {
-  return useQuery({
-    queryKey: ["loans"],
-    queryFn: async (): Promise<Loan[]> => {
-      const { data, error } = await supabase
-        .from("loans")
-        .select("*")
-        .order("loan_date", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -161,70 +146,12 @@ export function useDeleteTransaction() {
 }
 
 export function useDeleteRow(
-  table: "transactions" | "loans" | "categories" | "accounts" | "household_bills",
+  table: "transactions" | "categories" | "accounts" | "household_bills",
 ) {
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from(table).delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-type LoanInput = {
-  id?: string | undefined;
-  person_name: string;
-  amount: number;
-  loan_date: string;
-  due_date: string | null;
-  reason: string | null;
-  notes: string | null;
-};
-
-export function useSaveLoan() {
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (input: LoanInput) => {
-      const user_id = await uid();
-      if (input.id) {
-        const { id, ...rest } = input;
-        const { error } = await supabase.from("loans").update(rest).eq("id", id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("loans").insert({ ...stripId(input), user_id });
-        if (error) throw error;
-      }
-    },
-    onSuccess: invalidate,
-  });
-}
-
-export function useAddLoanPayment() {
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (input: {
-      loan_id: string;
-      amount: number;
-      paid_at: string;
-      notes: string | null;
-      account_id?: string | null;
-      image_path?: string | null;
-    }) => {
-      const user_id = await uid();
-      const { error } = await supabase.from("loan_payments").insert({ ...input, user_id });
-      if (error) throw error;
-    },
-    onSuccess: invalidate,
-  });
-}
-
-export function useDeleteLoanPayment() {
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("loan_payments").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: invalidate,
@@ -308,22 +235,6 @@ export function useClearDemoData() {
 }
 
 /* ---------- derived helpers ---------- */
-
-export type LoanStatus = "Pendente" | "Parcial" | "Pago" | "Atrasado";
-
-export function loanSummary(loan: Loan, payments: LoanPayment[]) {
-  const paid = payments
-    .filter((p) => p.loan_id === loan.id)
-    .reduce((s, p) => s + num(p.amount), 0);
-  const total = num(loan.amount);
-  const pending = Math.max(total - paid, 0);
-  const today = new Date().toISOString().slice(0, 10);
-  let status: LoanStatus = "Pendente";
-  if (pending <= 0) status = "Pago";
-  else if (loan.due_date && loan.due_date < today) status = "Atrasado";
-  else if (paid > 0) status = "Parcial";
-  return { paid, pending, total, status };
-}
 
 function stripId<T extends { id?: string | undefined }>(input: T): Omit<T, "id"> {
   const { id: _id, ...rest } = input;
