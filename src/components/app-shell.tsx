@@ -9,7 +9,6 @@ import {
   BarChart3,
   ChevronsLeft,
   ChevronsRight,
-  HandCoins,
   House,
   Landmark,
   ListOrdered,
@@ -57,7 +56,6 @@ const NAV_GROUPS = [
     items: [
       { to: "/contas", label: "Contas e Carteiras", icon: Landmark },
       { to: "/categorias", label: "Categorias", icon: Tags },
-      { to: "/emprestimos", label: "Empréstimos", icon: HandCoins },
       { to: "/casa", label: "Despesas Fixas", icon: House },
     ],
   },
@@ -387,7 +385,7 @@ function PrivacyToggle({ wide = false }: { wide?: boolean }) {
 }
 
 export function QuickAdd({ compact = false, floating = false }: { compact?: boolean; floating?: boolean }) {
-  const { openTransaction, openLoan } = useMovements();
+  const { openTransaction } = useMovements();
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
   return (
@@ -404,9 +402,6 @@ export function QuickAdd({ compact = false, floating = false }: { compact?: bool
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openTransaction("income")}>
           <ArrowUpRight className="size-4" /> Nova receita
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => openLoan()}>
-          <HandCoins className="size-4" /> Novo empréstimo
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
