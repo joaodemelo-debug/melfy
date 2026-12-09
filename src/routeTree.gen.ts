@@ -21,7 +21,6 @@ import { Route as AuthenticatedCategoriasRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedContasRouteImport } from './routes/_authenticated/contas'
 import { Route as AuthenticatedDespesasRouteImport } from './routes/_authenticated/despesas'
-import { Route as AuthenticatedEmprestimosRouteImport } from './routes/_authenticated/emprestimos'
 import { Route as AuthenticatedEntradasRouteImport } from './routes/_authenticated/entradas'
 import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
 import { Route as AuthenticatedMovimentacoesRouteImport } from './routes/_authenticated/movimentacoes'
@@ -92,12 +91,6 @@ const AuthenticatedDespesasRoute = AuthenticatedDespesasRouteImport.update({
   path: '/despesas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedEmprestimosRoute =
-  AuthenticatedEmprestimosRouteImport.update({
-    id: '/emprestimos',
-    path: '/emprestimos',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedEntradasRoute = AuthenticatedEntradasRouteImport.update({
   id: '/entradas',
   path: '/entradas',
@@ -148,7 +141,6 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/contas': typeof AuthenticatedContasRoute
   '/despesas': typeof AuthenticatedDespesasRoute
-  '/emprestimos': typeof AuthenticatedEmprestimosRoute
   '/entradas': typeof AuthenticatedEntradasRoute
   '/inicio': typeof AuthenticatedInicioRoute
   '/movimentacoes': typeof AuthenticatedMovimentacoesRoute
@@ -169,7 +161,6 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/contas': typeof AuthenticatedContasRoute
   '/despesas': typeof AuthenticatedDespesasRoute
-  '/emprestimos': typeof AuthenticatedEmprestimosRoute
   '/entradas': typeof AuthenticatedEntradasRoute
   '/inicio': typeof AuthenticatedInicioRoute
   '/movimentacoes': typeof AuthenticatedMovimentacoesRoute
@@ -192,7 +183,6 @@ export interface FileRoutesById {
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/contas': typeof AuthenticatedContasRoute
   '/_authenticated/despesas': typeof AuthenticatedDespesasRoute
-  '/_authenticated/emprestimos': typeof AuthenticatedEmprestimosRoute
   '/_authenticated/entradas': typeof AuthenticatedEntradasRoute
   '/_authenticated/inicio': typeof AuthenticatedInicioRoute
   '/_authenticated/movimentacoes': typeof AuthenticatedMovimentacoesRoute
@@ -215,7 +205,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/contas'
     | '/despesas'
-    | '/emprestimos'
     | '/entradas'
     | '/inicio'
     | '/movimentacoes'
@@ -236,7 +225,6 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/contas'
     | '/despesas'
-    | '/emprestimos'
     | '/entradas'
     | '/inicio'
     | '/movimentacoes'
@@ -258,7 +246,6 @@ export interface FileRouteTypes {
     | '/_authenticated/configuracoes'
     | '/_authenticated/contas'
     | '/_authenticated/despesas'
-    | '/_authenticated/emprestimos'
     | '/_authenticated/entradas'
     | '/_authenticated/inicio'
     | '/_authenticated/movimentacoes'
@@ -366,13 +353,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDespesasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/emprestimos': {
-      id: '/_authenticated/emprestimos'
-      path: '/emprestimos'
-      fullPath: '/emprestimos'
-      preLoaderRoute: typeof AuthenticatedEmprestimosRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/entradas': {
       id: '/_authenticated/entradas'
       path: '/entradas'
@@ -432,7 +412,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
   AuthenticatedDespesasRoute: typeof AuthenticatedDespesasRoute
-  AuthenticatedEmprestimosRoute: typeof AuthenticatedEmprestimosRoute
   AuthenticatedEntradasRoute: typeof AuthenticatedEntradasRoute
   AuthenticatedInicioRoute: typeof AuthenticatedInicioRoute
   AuthenticatedMovimentacoesRoute: typeof AuthenticatedMovimentacoesRoute
@@ -448,7 +427,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
   AuthenticatedDespesasRoute: AuthenticatedDespesasRoute,
-  AuthenticatedEmprestimosRoute: AuthenticatedEmprestimosRoute,
   AuthenticatedEntradasRoute: AuthenticatedEntradasRoute,
   AuthenticatedInicioRoute: AuthenticatedInicioRoute,
   AuthenticatedMovimentacoesRoute: AuthenticatedMovimentacoesRoute,
