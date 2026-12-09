@@ -61,7 +61,7 @@ function SettingsPage() {
 
       <section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-accent text-lg font-bold text-accent-foreground">
+          <div className="flex size-14 items-center justify-center rounded-full bg-[#082f32] text-lg font-bold text-white shadow-sm ring-4 ring-emerald-100">
             {(name || user?.email || "M").slice(0, 1).toUpperCase()}
           </div>
           <div><h2 className="font-semibold">Dados pessoais</h2><p className="text-sm text-muted-foreground">O email é apenas de leitura.</p></div>
