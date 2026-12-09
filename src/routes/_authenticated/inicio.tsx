@@ -151,21 +151,21 @@ function Dashboard() {
               <p className="tnum mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{fmtMoney(totalAccounts, hidden)}</p>
               <p className="mt-2 text-xs font-medium text-white/75">Total disponível em {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p>
             </div>
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/20 bg-white/10 shadow-inner sm:size-14">
-              <CreditCard className="size-6 text-white sm:size-7" />
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-lime-400/90 text-emerald-950 shadow-inner sm:size-16">
+              <CreditCard className="size-7 sm:size-8" />
             </span>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:mt-7 sm:gap-6 sm:pt-5">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-white/80">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"><ArrowUp className="size-5" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"><ArrowUp className="size-5" /></span>
                 <p className="text-xs font-semibold">Receitas</p>
               </div>
               <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(income, hidden)}</p>
             </div>
             <div className="min-w-0 border-l border-white/20 pl-3 sm:pl-6">
               <div className="flex items-center gap-2 text-white/80">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pink-500 text-white"><ArrowDown className="size-5" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-500 text-white"><ArrowDown className="size-5" /></span>
                 <p className="text-xs font-semibold">Despesas</p>
               </div>
               <p className="tnum mt-2 break-words text-base font-extrabold sm:text-xl">{fmtMoney(expense, hidden)}</p>
@@ -175,8 +175,8 @@ function Dashboard() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5">
-        <DonutPanel title="Despesas por categoria" total={expenseDonut.total} slices={expenseDonut.slices} hidden={hidden} />
-        <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} />
+        <DonutPanel title="Despesas por categoria" total={expenseDonut.total} slices={expenseDonut.slices} hidden={hidden} kind="expense" />
+        <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} kind="income" />
       </div>
 
       <section className="min-w-0 rounded-3xl border bg-card p-5">
@@ -282,7 +282,7 @@ function DonutPanel({ title, total, slices, hidden, kind }: { title: string; tot
           <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5 sm:gap-3">
             {slices.slice(0, 5).map((slice, index) => (
               <div key={slice.name} className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                <span className="size-1.5 shrink-0 rounded-full sm:size-2" style={{ backgroundColor: DONUT_PALETTE[index % DONUT_PALETTE.length] }} />
+                <span className="size-1.5 shrink-0 rounded-full sm:size-2" style={{ backgroundColor: palette[index % palette.length] }} />
                 <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground sm:text-xs">{slice.name}</span>
                 <span className="tnum shrink-0 text-[10px] font-bold sm:text-xs">{money(slice.value)}<small className="ml-0.5 font-medium text-muted-foreground sm:ml-1">{total > 0 ? `${Math.round((slice.value / total) * 100)}%` : ""}</small></span>
               </div>
