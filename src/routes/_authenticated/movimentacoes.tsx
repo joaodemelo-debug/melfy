@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccounts, useAdvances, useCategories, useLoanPayments, useLoans, useTransactions } from "@/lib/data";
+import { useAccounts, useCategories, useLoanPayments, useLoans, useTransactions } from "@/lib/data";
 import { emojiFor } from "@/lib/emoji";
 import { dateLabel, money, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
@@ -29,34 +29,32 @@ export const Route = createFileRoute("/_authenticated/movimentacoes")({
   head: () => ({
     meta: [
       { title: "Movimentações — Meu Financeiro" },
-      { name: "description", content: "Histórico completo de receitas, despesas, empréstimos e adiantamentos." },
+      { name: "description", content: "Histórico completo de receitas, despesas, empréstimos e transferências." },
       { property: "og:title", content: "Movimentações — Meu Financeiro" },
       {
         property: "og:description",
-        content: "Histórico completo de receitas, despesas, empréstimos e adiantamentos.",
+        content: "Histórico completo de receitas, despesas, empréstimos e transferências.",
       },
     ],
   }),
   component: MovementsPage,
 });
 
-type Kind = "income" | "expense" | "loan" | "loan_payment" | "advance" | "transfer";
+type Kind = "income" | "expense" | "loan" | "loan_payment" | "transfer";
 
 const KIND_LABEL: Record<Kind, string> = {
   income: "Entrada",
   expense: "Despesa",
   loan: "Empréstimo",
   loan_payment: "Pagamento de empréstimo",
-  advance: "Adiantamento",
   transfer: "Transferência",
 };
 
 function MovementsPage() {
   const hidden = usePrivacy();
-  const { openTransaction, openLoan, openAdvance } = useMovements();
+  const { openTransaction, openLoan } = useMovements();
   const deleteTransaction = useDeleteTransaction();
   const deleteLoan = useDeleteRow("loans");
-  const deleteAdvance = useDeleteRow("personal_advances");
   const deletePayment = useDeleteLoanPayment();
   useEffect(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1") {
@@ -75,7 +73,6 @@ function MovementsPage() {
   const { data: transactions = [] } = useTransactions();
   const { data: loans = [] } = useLoans();
   const { data: payments = [] } = useLoanPayments();
-  const { data: advances = [] } = useAdvances();
   const { data: categories = [] } = useCategories();
   const { data: accounts = [] } = useAccounts();
   const accName = (id: string | null) => accounts.find((a) => a.id === id)?.name;
@@ -132,22 +129,8 @@ function MovementsPage() {
         emoji: "✅",
       });
     }
-    for (const a of advances) {
-      list.push({
-        id: `a-${a.id}`,
-        source: a,
-        date: a.advance_date,
-        kind: "advance",
-        title: a.purpose,
-        sub: a.notes ?? "",
-        amount: num(a.amount),
-        accountId: null,
-        demo: a.is_demo,
-        emoji: "🧾",
-      });
-    }
     return list.sort((x, y) => (x.date < y.date ? 1 : -1));
-  }, [transactions, loans, payments, advances, categories, accounts]);
+  }, [transactions, loans, payments, categories, accounts]);
 
   const filtered = items.filter(
     (i) =>
@@ -261,17 +244,12 @@ function MovementsPage() {
                       <DropdownMenuItem onClick={() => openLoan(i.source)}>
                         <Pencil className="mr-2 size-4" /> Editar
                       </DropdownMenuItem>
-                    ) : i.kind === "advance" ? (
-                      <DropdownMenuItem onClick={() => openAdvance(i.source)}>
-                        <Pencil className="mr-2 size-4" /> Editar
-                      </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={async () => {
                       if (!window.confirm("Tens a certeza de que pretendes apagar esta movimentação? Esta ação não pode ser desfeita.")) return;
                       try {
                         if (i.kind === "income" || i.kind === "expense" || i.kind === "transfer") await deleteTransaction.mutateAsync(i.source.id);
                         else if (i.kind === "loan") await deleteLoan.mutateAsync(i.source.id);
-                        else if (i.kind === "advance") await deleteAdvance.mutateAsync(i.source.id);
                         else await deletePayment.mutateAsync(i.source.id);
                         toast.success("Movimentação apagada.");
                       } catch (error) {
