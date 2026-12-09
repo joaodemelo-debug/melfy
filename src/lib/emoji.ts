@@ -39,6 +39,26 @@ const RULES: Array<[RegExp, string]> = [
   [/g[aá]s\b|botija/, "🔥"],
 ];
 
+const CATEGORY_RULES: Array<[RegExp, string]> = [
+  [/aliment|comida|refei[cç]|restaur/, "🍽️"],
+  [/transport|chapa|t[aá]xi|mobilidade/, "🚕"],
+  [/combust|gasolina|gas[oó]leo/, "⛽"],
+  [/manuten[cç][aã]o|repara[cç][aã]o|oficina/, "🔧"],
+  [/casa|renda|aluguer|habita[cç][aã]o/, "🏠"],
+  [/internet|telefone|dados|comunica[cç][aã]o/, "📶"],
+  [/energia|electricidade|eletricidade|credelec/, "💡"],
+  [/[aá]gua|fipag/, "🚰"],
+  [/sa[uú]de|farm[aá]cia|m[eé]dic/, "💊"],
+  [/roupa|vestu[aá]rio|cal[cç]ado/, "👕"],
+  [/estud|educa[cç][aã]o|escola|propina/, "📚"],
+  [/sal[aá]rio|ordenado/, "💰"],
+  [/venda|neg[oó]cio|loja/, "🏪"],
+  [/freelance|servi[cç]o|comiss[aã]o/, "🧑‍💻"],
+  [/lazer|cinema|entretenimento/, "🎉"],
+  [/compras|supermercado|mercearia/, "🛍️"],
+  [/invest/, "📈"],
+];
+
 const CATEGORY: Record<string, string> = {
   "Alimentação": "🍽️",
   "Restaurante": "🍽️",
@@ -76,6 +96,7 @@ export function emojiFor(description: string, categoryName?: string | null, type
   const categoryKey = categoryName?.trim().toLocaleLowerCase("pt");
   if (categoryName && CATEGORY[categoryName]) return CATEGORY[categoryName];
   if (categoryKey) {
+    for (const [re, icon] of CATEGORY_RULES) if (re.test(categoryKey)) return icon;
     const match = Object.entries(CATEGORY).find(([name]) => name.toLocaleLowerCase("pt") === categoryKey);
     if (match) return match[1];
   }
