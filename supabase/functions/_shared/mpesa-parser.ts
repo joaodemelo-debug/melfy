@@ -40,7 +40,7 @@ function parseAmount(value: string): number | null {
     if (decimals === 3) normalized = normalized.replace(/\./g, "");
   }
   const amount = Number(normalized);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
 function labeledAmount(text: string, labels: string[]): number | null {
@@ -65,9 +65,11 @@ function extractDate(text: string): string | null {
   const hour = Number(match[4] ?? 0);
   const minute = Number(match[5] ?? 0);
   const second = Number(match[6] ?? 0);
-  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null;
-  return date.toISOString();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  // SMS timestamps are interpreted as Mozambique local time (UTC+02:00).
+  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}+02:00`;
 }
 
 export function parseMpesaSms(raw: string): ParsedMpesaMessage | null {
@@ -87,7 +89,7 @@ export function parseMpesaSms(raw: string): ParsedMpesaMessage | null {
       return match ? parseAmount(match[1]) : null;
     })();
 
-  if (amount === null) return null;
+  if (amount === null || amount <= 0) return null;
 
   const fee = labeledAmount(text, ["taxa", "comissão", "comissao"]);
   const balance = labeledAmount(text, ["novo saldo", "saldo"]);
