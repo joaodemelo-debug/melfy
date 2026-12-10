@@ -604,6 +604,126 @@ export type Database = {
         }
         Relationships: []
       }
+      melfy_connect_devices: {
+        Row: {
+          created_at: string
+          device_name: string
+          id: string
+          last_seen_at: string | null
+          platform: string
+          revoked_at: string | null
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_name: string
+          id?: string
+          last_seen_at?: string | null
+          platform: string
+          revoked_at?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string
+          id?: string
+          last_seen_at?: string | null
+          platform?: string
+          revoked_at?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      melfy_connect_syncs: {
+        Row: {
+          completed_at: string | null
+          device_id: string
+          failed_count: number
+          id: string
+          ignored_count: number
+          processed_count: number
+          received_count: number
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          device_id: string
+          failed_count?: number
+          id?: string
+          ignored_count?: number
+          processed_count?: number
+          received_count?: number
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          device_id?: string
+          failed_count?: number
+          id?: string
+          ignored_count?: number
+          processed_count?: number
+          received_count?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      melfy_connect_messages: {
+        Row: {
+          device_id: string
+          encrypted_raw_message: string
+          error_message: string | null
+          id: string
+          message_hash: string
+          occurred_at: string | null
+          parsed_payload: Json | null
+          provider: string
+          received_at: string
+          reference: string | null
+          status: string
+          sync_id: string | null
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          device_id: string
+          encrypted_raw_message: string
+          error_message?: string | null
+          id?: string
+          message_hash: string
+          occurred_at?: string | null
+          parsed_payload?: Json | null
+          provider?: string
+          received_at?: string
+          reference?: string | null
+          status?: string
+          sync_id?: string | null
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          device_id?: string
+          encrypted_raw_message?: string
+          error_message?: string | null
+          id?: string
+          message_hash?: string
+          occurred_at?: string | null
+          parsed_payload?: Json | null
+          provider?: string
+          received_at?: string
+          reference?: string | null
+          status?: string
+          sync_id?: string | null
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           account_id: string | null
