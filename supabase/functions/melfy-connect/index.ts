@@ -76,6 +76,20 @@ Deno.serve(async (request) => {
     return json({ error: "JSON inválido." }, 400);
   }
 
+  if (body.action === "revoke") {
+    const jwt = getBearer(request);
+    const deviceId = typeof body.device_id === "string" ? body.device_id : "";
+    if (!jwt || !deviceId) return json({ error: "Sessão e dispositivo são obrigatórios." }, 400);
+    const { data: authData, error: authError } = await authClient.auth.getUser(jwt);
+    if (authError || !authData.user) return json({ error: "Sessão inválida ou expirada." }, 401);
+    const { error } = await admin.from("melfy_connect_devices")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", deviceId)
+      .eq("user_id", authData.user.id);
+    if (error) return json({ error: "Não foi possível desassociar o dispositivo." }, 500);
+    return json({ revoked: true });
+  }
+
   if (body.action === "register") {
     const jwt = getBearer(request);
     if (!jwt) return json({ error: "Sessão Melfy necessária para associar o dispositivo." }, 401);
