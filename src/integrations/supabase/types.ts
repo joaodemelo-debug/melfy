@@ -618,6 +618,12 @@ export type Database = {
           is_demo: boolean
           method: string | null
           notes: string | null
+          source_balance: number | null
+          source_fee: number | null
+          source_message_id: string | null
+          source_provider: string | null
+          source_reference: string | null
+          sync_status: string | null
           transfer_group: string | null
           tx_date: string
           type: string
@@ -638,6 +644,12 @@ export type Database = {
           is_demo?: boolean
           method?: string | null
           notes?: string | null
+          source_balance?: number | null
+          source_fee?: number | null
+          source_message_id?: string | null
+          source_provider?: string | null
+          source_reference?: string | null
+          sync_status?: string | null
           transfer_group?: string | null
           tx_date?: string
           type: string
@@ -657,6 +669,12 @@ export type Database = {
           is_demo?: boolean
           method?: string | null
           notes?: string | null
+          source_balance?: number | null
+          source_fee?: number | null
+          source_message_id?: string | null
+          source_provider?: string | null
+          source_reference?: string | null
+          sync_status?: string | null
           transfer_group?: string | null
           tx_date?: string
           type?: string
