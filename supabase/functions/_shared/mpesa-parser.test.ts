@@ -4,7 +4,7 @@ Deno.test("reconhece compra M-Pesa e extrai taxa, referência, data e saldo", ()
   const parsed = parseMpesaSms("Compraste 350,00 MT em Loja ABC. Taxa: 0,00 MT. Referência: ABC12345. 10/12/2026 14:30. Saldo: 1.250,00 MT.");
   if (!parsed) throw new Error("Mensagem não reconhecida");
   if (parsed.operation !== "purchase" || parsed.amount !== 350 || parsed.reference !== "ABC12345") throw new Error("Dados principais incorretos");
-  if (parsed.fee !== null || parsed.balance !== 1250 || parsed.occurredAt !== "2026-12-10T14:30:00.000Z") throw new Error("Metadados incorretos");
+  if (parsed.fee !== 0 || parsed.balance !== 1250 || parsed.occurredAt !== "2026-12-10T14:30:00+02:00") throw new Error("Metadados incorretos");
 });
 
 Deno.test("reconhece recebimento sem inventar remetente", () => {
