@@ -159,7 +159,7 @@ Deno.serve(async (request) => {
   for (const item of body.messages) {
     const raw = typeof item?.body === "string" ? item.body.trim() : "";
     const sender = typeof item?.sender === "string" ? item.sender.trim() : "";
-    if (!raw || raw.length > 5000 || (sender && !/m.?pesa/i.test(sender))) {
+    if (!raw || raw.length > 5000 || !sender || !/m.?pesa/i.test(sender)) {
       ignored++;
       continue;
     }
