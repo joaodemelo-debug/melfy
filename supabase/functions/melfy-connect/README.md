@@ -50,7 +50,7 @@ Enviar o token do dispositivo no cabeçalho `Authorization: Bearer <device-token
 }
 ```
 
-Limite atual: 50 mensagens por pedido. O backend determina o utilizador através do token associado; nunca aceita `user_id` do corpo.
+Limite atual: 50 mensagens por pedido. O backend determina o utilizador através do token associado; nunca aceita `user_id` do corpo. O remetente deve estar identificado como M-Pesa; mensagens de outros remetentes ou sem remetente são ignoradas.
 
 ### Desassociar dispositivo
 
