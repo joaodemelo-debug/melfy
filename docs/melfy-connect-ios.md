@@ -82,3 +82,27 @@ Se a automação não estiver disponível:
 5. Enviar a mesma mensagem novamente e confirmar que não duplica.
 6. Testar as cinco operações com mensagens reais e verificar os movimentos no Melfy.
 7. Revogar o dispositivo e confirmar que o token deixa de sincronizar.
+
+## Publicar a infraestrutura Supabase
+
+A interface não consegue ativar a API sozinha. Antes de associar o iPhone, a migração e a Edge Function têm de estar publicadas no projeto Supabase.
+
+Com a Supabase CLI autenticada e a partir da raiz do repositório:
+
+```sh
+supabase link --project-ref qoqzcgnmbydffskmwwyh
+openssl rand -base64 32
+```
+
+Copie o resultado do segundo comando e configure-o como Secret `MELFY_CONNECT_ENCRYPTION_KEY` no projeto Supabase (Edge Functions → Secrets). Não coloque essa chave no GitHub, no Lovable ou no frontend.
+
+Depois publique a migração e a função:
+
+```sh
+supabase db push
+supabase functions deploy melfy-connect --no-verify-jwt
+```
+
+A função tem de aceitar chamadas sem verificação JWT automática porque usa dois esquemas de autenticação próprios: JWT de sessão Melfy para associar/revogar dispositivos e token de dispositivo para sincronizar mensagens. A função valida ambos explicitamente.
+
+Após a publicação, abrir Melfy → Definições → Melfy Connect e associar o iPhone. Se o projeto Supabase tiver migrações pendentes não relacionadas, rever o plano de migração antes de executar `db push`; não aplicar alterações não revistas em produção.
