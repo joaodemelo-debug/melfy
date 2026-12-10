@@ -30,7 +30,7 @@ Se o iOS não permitir selecionar o remetente curto da operadora, não inventar 
 Adicionar a ação **URL** com o endpoint:
 
 ```
-https://<PROJECT_REF>.supabase.co/functions/v1/melfy-connect
+https://qoqzcgnmbydffskmwwyh.supabase.co/functions/v1/melfy-connect
 ```
 
 O domínio exato deve ser copiado do painel Melfy Connect, que usa a URL do projeto Supabase configurado no Melfy.
