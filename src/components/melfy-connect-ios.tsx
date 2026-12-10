@@ -36,7 +36,7 @@ type Message = {
   occurred_at: string | null;
 };
 
-const endpoint = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ""}/functions/v1/melfy-connect`;
+const endpoint = `${(import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ?? ""}/functions/v1/melfy-connect`;
 
 function dateTime(value: string | null) {
   if (!value) return "Ainda não sincronizado";
