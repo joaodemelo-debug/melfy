@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, ChevronRight, Monitor, Moon, Sun, UserRound, Palette, Crown, Bell, Globe, Database, LogOut } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Monitor, Moon, Sun, UserRound, Palette, Crown, Bell, Globe, Database, LogOut, Smartphone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { dateLabel } from "@/lib/format";
 
 import { applyTheme, THEME_KEY, type ThemeChoice } from "@/lib/theme";
 import { NotificationSettings } from "@/components/notification-settings";
+import { MelfyConnectIOS } from "@/components/melfy-connect-ios";
 
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
@@ -77,6 +78,11 @@ function SettingsPage() {
               <span className="min-w-0 flex-1"><span className="block font-semibold">Subscrição</span><span className="mt-0.5 block text-xs text-muted-foreground">Plano atual e validade</span></span>
               <ChevronRight className="size-4 text-muted-foreground" />
             </button>
+            <button key="connect" type="button" onClick={() => setActiveSection("connect")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Smartphone className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Melfy Connect</span><span className="mt-0.5 block text-xs text-muted-foreground">Ligar o iPhone e sincronizar SMS M-Pesa</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
             <button key="notificacoes" type="button" onClick={() => setActiveSection("notificacoes")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Bell className="size-5" /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">Notificações</span><span className="mt-0.5 block text-xs text-muted-foreground">Alertas e lembretes</span></span>
@@ -102,7 +108,7 @@ function SettingsPage() {
       ) : (
         <>
           <button type="button" onClick={() => setActiveSection(null)} className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"><ArrowLeft className="size-4" /> Todas as definições</button>
-          <PageHeader title={({perfil:"Dados pessoais",aparencia:"Aparência",plano:"Subscrição",notificacoes:"Notificações",regiao:"Moeda e região",dados:"Dados de demonstração",sessao:"Sessão"} as Record<string,string>)[activeSection] ?? "Definições"} />
+          <PageHeader title={({perfil:"Dados pessoais",aparencia:"Aparência",plano:"Subscrição",notificacoes:"Notificações",connect:"Melfy Connect",regiao:"Moeda e região",dados:"Dados de demonstração",sessao:"Sessão"} as Record<string,string>)[activeSection] ?? "Definições"} />
         {activeSection === "perfil" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="flex size-14 items-center justify-center rounded-full bg-[#082f32] text-lg font-bold text-white shadow-sm ring-4 ring-emerald-100">
@@ -136,6 +142,7 @@ function SettingsPage() {
           <Button variant="outline" onClick={() => navigate({ to: "/planos" })}>Ver planos</Button>
         </div>
       </section></div>}
+        {activeSection === "connect" && <MelfyConnectIOS />}
         {activeSection === "notificacoes" && <div className="space-y-5"><div className="rounded-2xl border bg-card p-5 sm:p-6"><NotificationSettings /></div></div>}
         {activeSection === "regiao" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">Moeda e região</h2><p className="mt-1 text-sm text-muted-foreground">Metical moçambicano (MT) · Formatação numérica portuguesa.</p>
