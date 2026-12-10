@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Monitor, Moon, Sun, UserRound, Palette, Crown, Bell, Globe, Database, LogOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ function SettingsPage() {
   const clearDemo = useClearDemoData();
   const navigate = useNavigate();
   const [theme, setTheme] = useState<ThemeChoice>("system");
+  const [activeSection, setActiveSection] = useState<string | null>(null);
 
   useEffect(() => {
     let saved: ThemeChoice = "system";
@@ -56,10 +57,53 @@ function SettingsPage() {
   const phone = (metadata["phone"] as string | undefined) ?? "";
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Perfil e definições" subtitle="Personalize a sua experiência Melfy." />
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+    <div className="space-y-5">
+      {activeSection === null ? (
+        <>
+          <PageHeader title="Definições" subtitle="Escolha uma área para gerir." />
+          <div className="space-y-3">
+            <button key="perfil" type="button" onClick={() => setActiveSection("perfil")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><UserRound className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Dados pessoais</span><span className="mt-0.5 block text-xs text-muted-foreground">Nome, contacto e palavra-passe</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="aparencia" type="button" onClick={() => setActiveSection("aparencia")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Palette className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Aparência</span><span className="mt-0.5 block text-xs text-muted-foreground">Tema claro, escuro ou automático</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="plano" type="button" onClick={() => setActiveSection("plano")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Crown className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Subscrição</span><span className="mt-0.5 block text-xs text-muted-foreground">Plano atual e validade</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="notificacoes" type="button" onClick={() => setActiveSection("notificacoes")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Bell className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Notificações</span><span className="mt-0.5 block text-xs text-muted-foreground">Alertas e lembretes</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="regiao" type="button" onClick={() => setActiveSection("regiao")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Globe className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Moeda e região</span><span className="mt-0.5 block text-xs text-muted-foreground">Moeda e formato numérico</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="dados" type="button" onClick={() => setActiveSection("dados")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Database className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Dados de demonstração</span><span className="mt-0.5 block text-xs text-muted-foreground">Gerir registos de exemplo</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+            <button key="sessao" type="button" onClick={() => setActiveSection("sessao")} className="flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><LogOut className="size-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Sessão</span><span className="mt-0.5 block text-xs text-muted-foreground">Terminar sessão neste dispositivo</span></span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" onClick={() => setActiveSection(null)} className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"><ArrowLeft className="size-4" /> Todas as definições</button>
+          <PageHeader title={{({perfil:"Dados pessoais",aparencia:"Aparência",plano:"Subscrição",notificacoes:"Notificações",regiao:"Moeda e região",dados:"Dados de demonstração",sessao:"Sessão"} as Record<string,string>)[activeSection] ?? "Definições"} />
+        {activeSection === "perfil" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="flex size-14 items-center justify-center rounded-full bg-[#082f32] text-lg font-bold text-white shadow-sm ring-4 ring-emerald-100">
             {(name || user?.email || "M").slice(0, 1).toUpperCase()}
@@ -67,9 +111,8 @@ function SettingsPage() {
           <div><h2 className="font-semibold">Dados pessoais</h2><p className="text-sm text-muted-foreground">O email é apenas de leitura.</p></div>
         </div>
         <AccountForm initialName={name} initialPhone={phone} email={user?.email ?? ""} />
-      </section>
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      </section></div>}
+        {activeSection === "aparencia" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sun className="size-5" /></div><div><h2 className="font-semibold">Aparência</h2><p className="text-sm text-muted-foreground">Escolha como o Melfy aparece neste dispositivo.</p></div></div>
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           {([
@@ -85,31 +128,32 @@ function SettingsPage() {
             </button>;
           })}
         </div>
-      </section>
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      </section></div>}
+        {activeSection === "plano" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">A sua subscrição</h2><p className="mt-1 text-sm text-muted-foreground">Plano e estado atual da conta.</p></div><span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">{isAdmin ? "Administrador" : subscription?.status === "suspended" ? "Suspensa" : subscription?.expires_at && subscription.expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10) ? "Expirada" : subscription?.status === "active" ? "Ativa" : "A aguardar autorização"}</span></div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-muted/60 p-4">
           <div><p className="text-sm text-muted-foreground">Plano atual</p><p className="mt-1 text-xl font-bold">{isAdmin ? "Acesso total" : PLANS[plan].name}</p><p className="mt-1 text-sm text-muted-foreground">{subscription?.expires_at ? `Válido até ${dateLabel(subscription.expires_at)}` : isAdmin ? "Sem expiração" : "Aguardando confirmação de pagamento"}</p></div>
           <Button variant="outline" onClick={() => navigate({ to: "/planos" })}>Ver planos</Button>
         </div>
-      </section>
-
-      <NotificationSettings />
+      </section></div>}
+        {activeSection === "notificacoes" && <div className="space-y-5"><div className="rounded-2xl border bg-card p-5 sm:p-6"><NotificationSettings />
 
       <section className="rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">Moeda e região</h2><p className="mt-1 text-sm text-muted-foreground">Metical moçambicano (MT) · Formatação numérica portuguesa.</p>
-      </section>
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      </section></div></div>}
+        {activeSection === "regiao" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
+        <h2 className="font-semibold">Moeda e região</h2><p className="mt-1 text-sm text-muted-foreground">Metical moçambicano (MT) · Formatação numérica portuguesa.</p>
+      </section></div>}
+        {activeSection === "dados" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">Dados de demonstração</h2><p className="mt-1 text-sm text-muted-foreground">Os registos marcados como “demo” servem apenas de exemplo. Pode apagá-los quando quiser.</p>
         <Button variant="outline" className="mt-3" disabled={clearDemo.isPending} onClick={async () => { try { await clearDemo.mutateAsync(); toast.success("Dados de demonstração apagados."); } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível apagar os dados."); } }}>Apagar dados de demonstração</Button>
-      </section>
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      </section></div>}
+        {activeSection === "sessao" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">Sessão</h2><p className="mt-1 text-sm text-muted-foreground">Termine a sessão neste dispositivo.</p>
         <Button variant="outline" className="mt-3" onClick={async () => { await supabase.auth.signOut(); navigate({ to: "/auth", search: { mode: "signin", plan: undefined } }); }}>Terminar sessão</Button>
-      </section>
+      </section></div>}
+        </>
+      )}
     </div>
   );
 }
