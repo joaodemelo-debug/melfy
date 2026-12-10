@@ -170,7 +170,7 @@ export function MelfyConnectIOS() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><Smartphone className="size-5" /></span>
-            <div><h2 className="font-semibold">Melfy Connect para iPhone</h2><p className="text-sm text-muted-foreground">Receção de SMS M-Pesa através de Atalhos.</p></div>
+            <div><h2 className="font-semibold">Melfy Connect para iPhone</h2><p className="text-sm text-muted-foreground">Receção de SMS M-Pesa através da automação pessoal Atalhos.</p></div>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-600"><AlertCircle className="size-3.5" /> Requer configuração</span>
         </div>
