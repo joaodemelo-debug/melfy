@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ArrowLeftRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeftRight, ArrowUp, ArrowDown, CreditCard, Maximize2, ReceiptText, Settings } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -10,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ThemeToggle } from "@/components/app-shell";
 import { NotificationCenter } from "@/components/notification-center";
 import { buildAlerts } from "@/lib/alerts";
 import {
@@ -119,7 +117,7 @@ function Dashboard() {
       <header className="space-y-2 sm:space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0"><p className="text-xs font-semibold text-muted-foreground">PAINEL FINANCEIRO</p><h1 className="mt-1 truncate text-xl font-extrabold sm:text-2xl">Olá, {name.split(" ")[0] || "bem-vindo"}</h1></div>
-          <div className="flex shrink-0 items-center gap-1.5"><NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} /><Link to="/configuracoes" aria-label="Abrir definições" className="grid size-10 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground"><CreditCard className="size-4" /></Link></div>
+          <div className="flex shrink-0 items-center gap-1.5"><NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} /><Link to="/configuracoes" aria-label="Abrir definições" className="grid size-10 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground"><Settings className="size-4" /></Link></div>
         </div>
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
       </header>
