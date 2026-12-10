@@ -102,7 +102,7 @@ function SettingsPage() {
       ) : (
         <>
           <button type="button" onClick={() => setActiveSection(null)} className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"><ArrowLeft className="size-4" /> Todas as definições</button>
-          <PageHeader title={{({perfil:"Dados pessoais",aparencia:"Aparência",plano:"Subscrição",notificacoes:"Notificações",regiao:"Moeda e região",dados:"Dados de demonstração",sessao:"Sessão"} as Record<string,string>)[activeSection] ?? "Definições"} />
+          <PageHeader title={({perfil:"Dados pessoais",aparencia:"Aparência",plano:"Subscrição",notificacoes:"Notificações",regiao:"Moeda e região",dados:"Dados de demonstração",sessao:"Sessão"} as Record<string,string>)[activeSection] ?? "Definições"} />
         {activeSection === "perfil" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <div className="flex size-14 items-center justify-center rounded-full bg-[#082f32] text-lg font-bold text-white shadow-sm ring-4 ring-emerald-100">
@@ -136,11 +136,7 @@ function SettingsPage() {
           <Button variant="outline" onClick={() => navigate({ to: "/planos" })}>Ver planos</Button>
         </div>
       </section></div>}
-        {activeSection === "notificacoes" && <div className="space-y-5"><div className="rounded-2xl border bg-card p-5 sm:p-6"><NotificationSettings />
-
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
-        <h2 className="font-semibold">Moeda e região</h2><p className="mt-1 text-sm text-muted-foreground">Metical moçambicano (MT) · Formatação numérica portuguesa.</p>
-      </section></div></div>}
+        {activeSection === "notificacoes" && <div className="space-y-5"><div className="rounded-2xl border bg-card p-5 sm:p-6"><NotificationSettings /></div></div>}
         {activeSection === "regiao" && <div className="space-y-5"><section className="rounded-2xl border bg-card p-5 sm:p-6">
         <h2 className="font-semibold">Moeda e região</h2><p className="mt-1 text-sm text-muted-foreground">Metical moçambicano (MT) · Formatação numérica portuguesa.</p>
       </section></div>}
