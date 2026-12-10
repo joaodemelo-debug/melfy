@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ArrowLeftRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, CreditCard, Maximize2, ReceiptText } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeftRight, ArrowUp, ArrowDown, CreditCard, Maximize2, ReceiptText, Settings } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -10,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ThemeToggle } from "@/components/app-shell";
 import { NotificationCenter } from "@/components/notification-center";
 import { buildAlerts } from "@/lib/alerts";
 import {
@@ -56,9 +54,10 @@ function monthPeriod(offset: number): Period {
 }
 
 function Dashboard() {
-  const [monthOffset, setMonthOffset] = useState(0);
+
   const [activityDays, setActivityDays] = useState("7");
-  const period = useMemo(() => monthPeriod(monthOffset), [monthOffset]);
+  const [selectedAccount, setSelectedAccount] = useState<string>("all");
+  const period = useMemo(() => monthPeriod(0), []);
   const hidden = usePrivacy();
   const { data: user } = useCurrentUser();
   const { data: transactions = [] } = useTransactions();
@@ -104,9 +103,10 @@ function Dashboard() {
     const cutoff = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
     return confirmed
       .filter((t) => t.tx_date.slice(0, 10) >= cutoff)
+      .filter((t) => selectedAccount === "all" || t.account_id === selectedAccount)
       .sort((a, b) => b.tx_date.localeCompare(a.tx_date))
       .slice(0, 8);
-  }, [confirmed, activityDays]);
+  }, [confirmed, activityDays, selectedAccount]);
 
   const todayLabel = new Date()
     .toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })
@@ -115,19 +115,9 @@ function Dashboard() {
   return (
     <div className="space-y-3 sm:space-y-5">
       <header className="space-y-2 sm:space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1 rounded-full border bg-card px-1 py-1">
-            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês anterior" onClick={() => setMonthOffset((o) => o - 1)}><ChevronLeft className="size-4" /></Button>
-            <span className="tnum min-w-0 truncate px-1 text-center text-xs font-bold sm:text-sm">{period.label}</span>
-            <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Mês seguinte" disabled={monthOffset >= 0} onClick={() => setMonthOffset((o) => o + 1)}><ChevronRight className="size-4" /></Button>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle />
-            <NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} />
-            <Link to="/configuracoes" aria-label="Abrir perfil e definições" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#082f32] text-sm font-bold text-white shadow-sm ring-2 ring-white">
-              {(name || user?.email || "M").trim().slice(0, 2).toUpperCase()}
-            </Link>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0"><p className="text-xs font-semibold text-muted-foreground">PAINEL FINANCEIRO</p><h1 className="mt-1 truncate text-xl font-extrabold sm:text-2xl">Olá, {name.split(" ")[0] || "bem-vindo"}</h1></div>
+          <div className="flex shrink-0 items-center gap-1.5"><NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} /><Link to="/configuracoes" aria-label="Abrir definições" className="grid size-10 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground"><Settings className="size-4" /></Link></div>
         </div>
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{todayLabel}</p>
       </header>
@@ -138,7 +128,7 @@ function Dashboard() {
         <div className="relative">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white/80">Saldo total</p>
+              <p className="text-sm font-semibold text-white/80">{name ? name : "A sua carteira"} · Saldo consolidado</p>
               <p className="tnum mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{fmtMoney(totalAccounts, hidden)}</p>
               <p className="mt-2 text-xs font-medium text-white/75">Total disponível em {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p>
             </div>
@@ -165,6 +155,21 @@ function Dashboard() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <div className="flex items-center justify-between"><h2 className="font-bold">As minhas contas</h2><Link to="/contas" className="text-xs font-semibold text-primary">Gerir contas</Link></div>
+        <div className="melfy-account-carousel flex snap-x gap-3 overflow-x-auto pb-2">
+          <button type="button" onClick={() => setSelectedAccount("all")} className={cn("melfy-mini-card min-w-[230px] snap-start rounded-2xl p-4 text-left text-white shadow-lg", selectedAccount === "all" && "ring-2 ring-primary ring-offset-2")} style={{background:"linear-gradient(135deg,#064e3b,#022c22 60%,#047857)"}}>
+            <span className="text-xs font-semibold text-white/75">Todas as contas</span><p className="mt-5 text-xl font-extrabold">{fmtMoney(totalAccounts, hidden)}</p><span className="mt-2 block text-[10px] text-white/70">Saldo consolidado</span>
+          </button>
+          {accounts.map((account) => <button key={account.id} type="button" onClick={() => setSelectedAccount(account.id)} className={cn("melfy-mini-card min-w-[230px] snap-start rounded-2xl p-4 text-left text-white shadow-lg", selectedAccount === account.id && "ring-2 ring-primary ring-offset-2")} style={{background: `linear-gradient(135deg,${account.account_color ?? "#166534"},#111827)`}}>
+            <span className="text-xs font-semibold text-white/75">{account.name}</span><p className="mt-5 text-xl font-extrabold">{fmtMoney(balances.get(account.id) ?? 0, hidden)}</p><span className="mt-2 block text-[10px] text-white/70">•••• {account.account_number?.slice(-4) ?? "MELFY"}</span>
+          </button>)}
+        </div>
+      </section>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        <Link to="/categorias" className="flex items-center justify-center gap-2 rounded-2xl border bg-card px-3 py-3 text-sm font-semibold shadow-sm hover:bg-muted"><span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-foreground">▦</span>Categorias</Link>
+        <Link to="/casa" className="flex items-center justify-center gap-2 rounded-2xl border bg-card px-3 py-3 text-sm font-semibold shadow-sm hover:bg-muted"><span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-foreground">⌂</span>Despesas fixas</Link>
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <DonutPanel title="Despesas por categoria" total={expenseDonut.total} slices={expenseDonut.slices} hidden={hidden} kind="expense" />
         <DonutPanel title="Receitas por categoria" total={incomeDonut.total} slices={incomeDonut.slices} hidden={hidden} kind="income" />
@@ -172,7 +177,7 @@ function Dashboard() {
 
       <section className="min-w-0 rounded-3xl border bg-card p-3 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
-          <h2 className="font-bold">Últimas atividades</h2>
+          <h2 className="font-bold">{selectedAccount === "all" ? "Últimas atividades" : `Movimentos de ${accounts.find((a) => a.id === selectedAccount)?.name ?? "conta"}`}</h2>
           <div className="flex items-center gap-2">
             <Select value={activityDays} onValueChange={setActivityDays}>
               <SelectTrigger className="h-9 w-[110px] rounded-full" aria-label="Período das atividades">

@@ -78,85 +78,29 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { hasAccess, isAdmin, isLoading } = usePlan();
+  const { data: user } = useCurrentUser();
   const accessExempt = pathname.startsWith("/configuracoes") || pathname.startsWith("/planos") || pathname.startsWith("/admin");
   const contentAllowed = hasAccess || isAdmin || accessExempt;
-
-  useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* default expanded */
-    }
-  }, []);
-
-  function toggleCollapsed() {
-    setCollapsed((value) => {
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, value ? "0" : "1");
-      } catch {
-        /* session only */
-      }
-      return !value;
-    });
-  }
-
+  const metadata = user?.user_metadata ?? {};
+  const name = ((metadata["display_name"] as string | undefined) ?? (metadata["full_name"] as string | undefined) ?? user?.email?.split("@")[0] ?? "Utilizador") as string;
   return (
     <div className="app-shell-root min-h-screen bg-background">
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[76px]" : "w-64",
-        )}
-      >
-        <Brand collapsed={collapsed} />
-        <NavList collapsed={collapsed} onNavigate={() => undefined} />
-        <Footer collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-          className="absolute -right-3 top-1/2 z-40 hidden size-7 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-md transition-colors hover:text-foreground lg:grid"
-        >
-          {collapsed ? <ChevronsRight className="size-3.5" /> : <ChevronsLeft className="size-3.5" />}
-        </button>
-      </aside>
-
-      <div className={cn("min-w-0", collapsed ? "lg:pl-[76px]" : "lg:pl-64")}>
-        <header className="mobile-header sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="flex min-w-0 items-center gap-2">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Abrir menu">
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 max-w-[85vw] p-0">
-                <SheetTitle className="sr-only">Menu</SheetTitle>
-                <div className="flex h-full flex-col bg-sidebar">
-                  <Brand collapsed={false} />
-                  <NavList collapsed={false} mobile onNavigate={() => setMobileOpen(false)} />
-                  <Footer collapsed={false} />
-                </div>
-              </SheetContent>
-            </Sheet>
-            <Link to="/inicio"><MelfyBrand className="text-lg [&_svg]:size-6" /></Link>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <PrivacyToggle />
-            <QuickAdd compact />
-          </div>
-        </header>
-
-        <main className="app-main mx-auto w-full min-w-0 max-w-[1400px] px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8">
-          {isLoading ? (
-            <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">A verificar os acessos da sua conta…</div>
-          ) : contentAllowed ? children : <ActivationScreen />}
-        </main>
-      </div>
+      <header className="melfy-topbar sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-surface/95 px-4 py-3 backdrop-blur sm:px-6">
+        <Link to="/inicio" className="shrink-0"><MelfyBrand className="text-xl [&_svg]:size-6" /></Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="hidden max-w-[180px] truncate text-sm font-semibold sm:block">Olá, {name.split(" ")[0]}</span>
+          <PrivacyToggle />
+          <ThemeToggle />
+          <Link to="/configuracoes" aria-label="Abrir definições" className="grid size-9 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground"><Settings className="size-4" /></Link>
+        </div>
+      </header>
+      <main className="app-main mx-auto w-full min-w-0 max-w-[1400px] px-4 pt-5 sm:px-6 lg:px-8 lg:pt-7">
+        {isLoading ? (
+          <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">A verificar os acessos da sua conta…</div>
+        ) : contentAllowed ? children : <ActivationScreen />}
+      </main>
       <MobileNav />
       <QuickAdd floating />
     </div>
@@ -242,22 +186,25 @@ function MobileNav() {
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
   const items = [
-    { to: "/inicio", label: "Início", icon: House },
-    { to: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
+    { to: "/movimentacoes", label: "Movimentos", icon: ArrowLeftRight },
     { to: "/orcamento", label: "Orçamento", icon: Target },
+    { to: "/inicio", label: "Início", icon: House },
     { to: "/contas", label: "Contas", icon: Landmark },
+    { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
   ] as const;
   return (
-    <nav aria-label="Navegação principal" className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-surface/95 px-2 pt-2 backdrop-blur lg:hidden">
+    <nav aria-label="Navegação principal" className="melfy-dynamic-island fixed inset-x-0 bottom-3 z-40 mx-auto grid w-[min(94vw,560px)] grid-cols-5 items-center rounded-[2rem] border px-2 py-2 backdrop-blur-xl">
       {items.map((item) => {
         const active = pathname.startsWith(item.to);
+        const central = item.to === "/inicio";
         return (
-          <Button key={item.to} asChild variant="ghost" className={cn("h-12 min-w-0 flex-col gap-0.5 rounded-lg px-1 text-[10px]", active ? "bg-accent text-accent-foreground" : "text-muted-foreground")}>
-            <Link to={item.to} aria-current={active ? "page" : undefined}>
-              <item.icon className="size-5" />
-              <span>{item.label}</span>
-            </Link>
-          </Button>
+          <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined}
+            className={cn("flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[9px] font-semibold transition-all sm:text-[10px]",
+              central ? "melfy-island-home -mt-5 mx-auto size-[58px] rounded-[1.35rem] border-4 border-background text-white shadow-lg" :
+              active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+            <item.icon className={cn(central ? "size-6" : "size-[18px]")} />
+            <span className="max-w-full truncate">{item.label}</span>
+          </Link>
         );
       })}
     </nav>

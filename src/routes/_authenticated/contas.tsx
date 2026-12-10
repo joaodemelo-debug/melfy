@@ -92,38 +92,16 @@ function AccountsPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {accounts.map((a) => (
-          <div key={a.id} className="rounded-xl border bg-card p-5">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <InstitutionMark institution={a.institution ?? a.type} />
-                <div>
-                  <p className="font-semibold">{a.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {(ACCOUNT_KIND_OPTIONS.find((option) => option.id === a.type)?.label ?? ACCOUNT_TYPES[a.type]?.label ?? a.type)}
-                    {a.is_savings ? " · Poupança" : ""}
-                    {a.account_number ? <span className="mt-0.5 block text-xs text-muted-foreground">•••• {a.account_number.slice(-4)}</span> : null}
-                  </p>
-                </div>
-              </div>
-              <div className="flex">
-                <Button variant="ghost" size="icon" aria-label="Editar" onClick={() => setEdit({ open: true, account: a })}>
-                  <Pencil className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Eliminar"
-                  onClick={async () => {
-                    if (!confirm(`Eliminar a conta "${a.name}"? As movimentações ficam sem conta.`)) return;
-                    await remove.mutateAsync(a.id);
-                    toast.success("Conta eliminada.");
-                  }}
-                >
-                  <Trash2 className="size-4 text-destructive" />
-                </Button>
+          <div key={a.id} className="melfy-bank-card relative isolate min-h-[190px] overflow-hidden rounded-[1.4rem] p-5 text-white shadow-xl" style={{ background: `linear-gradient(135deg,${a.account_color ?? "#166534"},#111827 115%)` }}>
+            <div className="pointer-events-none absolute -right-10 -top-14 size-44 rounded-full border-[22px] border-white/10" />
+            <div className="relative flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15"><InstitutionMark institution={a.institution ?? a.type} /></span><div className="min-w-0"><p className="truncate font-bold">{a.name}</p><p className="text-xs text-white/70">{(ACCOUNT_KIND_OPTIONS.find((option) => option.id === a.type)?.label ?? ACCOUNT_TYPES[a.type]?.label ?? a.type)}{a.is_savings ? " · Poupança" : ""}</p></div></div>
+              <div className="flex shrink-0 rounded-xl bg-black/15 backdrop-blur-sm">
+                <Button variant="ghost" size="icon" aria-label="Editar" className="text-white hover:bg-white/15 hover:text-white" onClick={() => setEdit({ open: true, account: a })}><Pencil className="size-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label="Eliminar" className="text-white hover:bg-white/15 hover:text-white" onClick={async () => { if (!confirm(`Eliminar a conta "${a.name}"? As movimentações ficam sem conta.`)) return; await remove.mutateAsync(a.id); toast.success("Conta eliminada."); }}><Trash2 className="size-4" /></Button>
               </div>
             </div>
-            <div className="mt-4 flex items-end justify-between gap-2"><p className="tnum text-2xl font-bold">{fmtMoney(balances.get(a.id) ?? 0, hidden)}</p><span className="mb-1 size-2.5 rounded-full" style={{ backgroundColor: a.account_color ?? "#166534" }} /></div>
+            <div className="relative mt-7 flex items-end justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">Saldo disponível</p><p className="tnum mt-1 text-2xl font-extrabold">{fmtMoney(balances.get(a.id) ?? 0, hidden)}</p></div><div className="text-right"><p className="text-xs tracking-[0.18em] text-white/65">•••• ••••</p><p className="mt-1 text-xs font-semibold text-white/85">{a.account_number ? a.account_number.slice(-4) : "MELFY"}</p></div></div>
           </div>
         ))}
       </div>
