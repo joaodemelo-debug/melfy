@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertCircle, CheckCircle2, Copy, ExternalLink, Link2, Link2Off, RefreshCw, Smartphone, Wifi, WifiOff } from "lucide-react";
+import { Activity, AlertCircle, CheckCircle2, Copy, ExternalLink, Link2, Link2Off, RefreshCw, Smartphone, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -35,7 +36,7 @@ type Message = {
   occurred_at: string | null;
 };
 
-const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/melfy-connect`;
+const endpoint = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ""}/functions/v1/melfy-connect`;
 
 function dateTime(value: string | null) {
   if (!value) return "Ainda não sincronizado";
@@ -62,6 +63,8 @@ export function MelfyConnectIOS() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [manualToken, setManualToken] = useState("");
+  const [manualSms, setManualSms] = useState("");
 
   const activeDevices = useMemo(() => devices.filter((d) => !d.revoked_at), [devices]);
 
@@ -120,6 +123,29 @@ export function MelfyConnectIOS() {
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível desassociar o dispositivo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendManualMessage() {
+    const token = (manualToken || newToken || "").trim();
+    const sms = manualSms.trim();
+    if (!token) { toast.error("Cole o token do dispositivo associado."); return; }
+    if (!sms) { toast.error("Cole o conteúdo de um SMS M-Pesa."); return; }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("melfy-connect", {
+        headers: { Authorization: `Bearer ${token}` },
+        body: { messages: [{ sender: "M-Pesa", body: sms }] },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(`Sincronização recebida: ${data?.processed ?? 0} processada(s), ${data?.pending ?? 0} pendente(s).`);
+      setManualSms("");
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.");
     } finally {
       setBusy(false);
     }
@@ -190,6 +216,16 @@ export function MelfyConnectIOS() {
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground"><strong className="text-foreground">Importante:</strong> a automação não importa SMS antigos e pode depender de confirmação, desbloqueio ou das condições do iOS. O Atalho só deve encaminhar SMS do remetente financeiro correto. Não existe acesso geral à caixa de entrada nem garantia de fila offline persistente neste fluxo.</div>
           <a className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline" href="https://support.apple.com/guide/shortcuts/communication-triggers-apdd711f9dff/ios" target="_blank" rel="noreferrer">Guia oficial da Apple <ExternalLink className="size-3.5" /></a>
         </div>}
+      </div>
+
+      <div className="rounded-2xl border bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-2"><Wifi className="size-5 text-primary" /><h2 className="font-semibold">Teste manual / alternativa</h2></div>
+        <p className="mt-1 text-sm text-muted-foreground">Use para testar a ligação ou enviar um SMS copiado quando a automação não estiver disponível. Isto não lê a caixa de SMS automaticamente.</p>
+        <div className="mt-4 space-y-3">
+          <div className="space-y-2"><Label htmlFor="connect-manual-token">Token do dispositivo</Label><Input id="connect-manual-token" type="password" autoComplete="off" value={manualToken} onChange={(e) => setManualToken(e.target.value)} placeholder="Cole o token apresentado ao associar o iPhone" /></div>
+          <div className="space-y-2"><Label htmlFor="connect-manual-sms">Conteúdo original do SMS</Label><Textarea id="connect-manual-sms" value={manualSms} onChange={(e) => setManualSms(e.target.value)} rows={4} maxLength={5000} placeholder="Cole aqui o texto completo do SMS M-Pesa…" /></div>
+          <Button onClick={() => void sendManualMessage()} disabled={busy || !manualSms.trim()}>{busy ? "A enviar…" : "Enviar mensagem para o Melfy"}</Button>
+        </div>
       </div>
 
       <div className="rounded-2xl border bg-card p-5 sm:p-6">
