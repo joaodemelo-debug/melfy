@@ -23,6 +23,7 @@ import {
   Target,
   Moon,
   Sun,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
