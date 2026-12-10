@@ -760,3 +760,15 @@ body { overflow-x: hidden; }
 .app-shell-root .mobile-header { isolation: isolate; }
 .app-main, .app-main > * { min-width: 0; }
 .app-shell-root [data-radix-popper-content-wrapper] { z-index: 70 !important; }
+
+/* Dynamic Island navigation and physical account-card treatment */
+.melfy-topbar { box-shadow: 0 4px 18px rgba(20,35,15,.035); }
+.melfy-dynamic-island { background: color-mix(in srgb, var(--surface) 88%, transparent); border-color: color-mix(in srgb, var(--foreground) 10%, transparent); box-shadow: 0 12px 40px rgba(20,35,15,.18), inset 0 1px 0 rgba(255,255,255,.5); }
+.melfy-island-home { background: linear-gradient(145deg,#064e3b,#022c22 60%,#047857); }
+.melfy-account-carousel { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.melfy-account-carousel::-webkit-scrollbar { display:none; }
+.melfy-mini-card, .melfy-bank-card { position: relative; isolation: isolate; }
+.melfy-mini-card::after, .melfy-bank-card::after { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit; background:linear-gradient(125deg,rgba(255,255,255,.22),transparent 38%,rgba(255,255,255,.04) 70%,rgba(0,0,0,.12)); box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.12); z-index:-1; }
+.app-main { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1024px) { .melfy-dynamic-island { bottom: 1.25rem; } }
+@media (max-width: 639px) { .melfy-dynamic-island { bottom: max(.65rem, env(safe-area-inset-bottom)); } }
