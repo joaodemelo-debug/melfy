@@ -1,1 +1,4 @@
 project_id = "qoqzcgnmbydffskmwwyh"
+
+[functions.melfy-connect]
+verify_jwt = false
