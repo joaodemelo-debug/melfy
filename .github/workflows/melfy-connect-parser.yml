@@ -1,0 +1,25 @@
+name: Melfy Connect parser tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/_shared/mpesa-parser.ts"
+      - "supabase/functions/_shared/mpesa-parser.test.ts"
+      - ".github/workflows/melfy-connect-parser.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/_shared/mpesa-parser.ts"
+      - "supabase/functions/_shared/mpesa-parser.test.ts"
+      - ".github/workflows/melfy-connect-parser.yml"
+
+jobs:
+  parser-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run M-Pesa parser tests
+        run: deno test supabase/functions/_shared/mpesa-parser.test.ts
