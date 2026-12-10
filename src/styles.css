@@ -772,3 +772,16 @@ body { overflow-x: hidden; }
 .app-main { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 1024px) { .melfy-dynamic-island { bottom: 1.25rem; } }
 @media (max-width: 639px) { .melfy-dynamic-island { bottom: max(.65rem, env(safe-area-inset-bottom)); } }
+
+/* Dashboard: cartões de contas em pilha lateral com navegação por gesto horizontal. */
+.melfy-account-stack { gap: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding: .15rem .15rem .8rem; }
+.melfy-account-stack::-webkit-scrollbar { display:none; }
+.melfy-stack-card { flex: 0 0 84%; transition: transform .2s ease, box-shadow .2s ease; }
+.melfy-stack-primary { flex-basis: 88%; }
+.melfy-stack-account { margin-left: -72%; border: 1px solid rgba(255,255,255,.18); }
+.melfy-stack-card:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+@media (min-width: 640px) {
+  .melfy-stack-card { flex-basis: 76%; }
+  .melfy-stack-primary { flex-basis: 78%; }
+  .melfy-stack-account { margin-left: -62%; }
+}
