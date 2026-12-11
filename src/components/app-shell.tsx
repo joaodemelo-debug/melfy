@@ -19,6 +19,7 @@ import {
   Eye,
   EyeOff,
   Shield,
+  Settings,
   Target,
   Moon,
   Sun,
