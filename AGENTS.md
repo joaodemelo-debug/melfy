@@ -16,5 +16,7 @@
 - Admin rights come only from the user_roles table via has_role(); why: avoid privilege escalation.
 - Receipt photos go to the private "receipts" bucket under <user_id>/ and are shown via signed URLs; why: photos are private.
 - Shared shell and UI primitives own responsive navigation, touch targets and safe-area spacing; why: consistent phone and desktop behavior without changing financial logic.
+- Settings use an index and independent nested pages backed by shared page content; why: each preference area has a direct URL without duplicating behavior.
+- Dashboard account filtering stays in `src/lib/dashboard.ts` as pure logic; why: the selected card consistently controls visible movements and stays testable.
 - Smart-notification processing stays in the existing melfy-notifications Edge Function; the managed HTTP schedule calls the TanStack route /api/public/jobs/melfy-notifications, which authenticates via authenticateCronRequest and forwards with the service credential; why: minute-level Web Push scheduling stays on the platform's managed scheduler without exposing secrets.
 - Subscription payment queries and administrator review stay in `src/lib/payments.ts`; rows use owner/admin access rules and files use `receipts/<user_id>/subscriptions/`; why: preserve privacy and follow the bucket's existing owner-folder policy.
