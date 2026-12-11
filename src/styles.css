@@ -870,3 +870,20 @@ body { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 639px) {
   .melfy-statistics-panel { border-radius: 1.65rem; }
 }
+
+
+/* Reports: full-page dark canvas, not a card nested in the app surface. */
+.melfy-reports-page {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(42, 83, 63, .20), transparent 48%),
+    linear-gradient(155deg, #202522 0%, #171c19 58%, #111713 100%);
+  color: #fff;
+}
+.melfy-report-island {
+  background: rgba(255,255,255,.075);
+  border: 1px solid rgba(255,255,255,.085);
+  box-shadow: 0 12px 34px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.045);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+.melfy-reports-page [data-slot="select-trigger"] { color: white; }
