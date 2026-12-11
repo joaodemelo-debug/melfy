@@ -14,7 +14,6 @@ import {
   LogOut,
   Menu,
   Plus,
-  Settings,
   Tags,
   Crown,
   Eye,
@@ -93,8 +92,7 @@ function Shell({ children }: { children: ReactNode }) {
           <span className="hidden max-w-[180px] truncate text-sm font-semibold sm:block">Olá, {name.split(" ")[0]}</span>
           <PrivacyToggle />
           <ThemeToggle />
-          <Link to="/configuracoes" aria-label="Abrir definições" className="grid size-9 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground"><Settings className="size-4" /></Link>
-        </div>
+</div>
       </header>
       <main className="app-main mx-auto w-full min-w-0 max-w-[1400px] px-4 pt-5 sm:px-6 lg:px-8 lg:pt-7">
         {isLoading ? (
