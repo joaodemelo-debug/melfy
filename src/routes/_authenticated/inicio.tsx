@@ -83,7 +83,7 @@ function Dashboard() {
   }, [confirmed, activityDays, selectedAccount]);
 
   return (
-    <div className="space-y-3 sm:space-y-5">
+    <div className="space-y-3 sm:space-y-5">\n      <header className="flex items-center justify-end gap-1.5">\n        <NotificationCenter alerts={alerts} userId={user?.id ?? "guest"} />\n      </header>
 <section className="relative -mt-2 isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-4 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
