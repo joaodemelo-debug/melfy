@@ -785,3 +785,72 @@ body { overflow-x: hidden; }
   .melfy-stack-primary { flex-basis: 78%; }
   .melfy-stack-account { margin-left: -62%; }
 }
+
+
+/* Melfy — linguagem visual iOS-inspired: profundidade, transparência e movimento subtil. */
+:root {
+  --melfy-glass: color-mix(in srgb, var(--card) 82%, transparent);
+  --melfy-glass-border: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --melfy-elevation: 0 14px 38px rgba(0, 12, 9, .18), inset 0 1px 0 rgba(255,255,255,.045);
+}
+html { scroll-behavior: smooth; }
+body { -webkit-tap-highlight-color: transparent; }
+.app-shell-root { background:
+  radial-gradient(ellipse at 12% -8%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 38%),
+  var(--background); }
+.melfy-topbar {
+  background: color-mix(in srgb, var(--surface) 78%, transparent) !important;
+  border-color: var(--melfy-glass-border) !important;
+  backdrop-filter: saturate(165%) blur(24px);
+  -webkit-backdrop-filter: saturate(165%) blur(24px);
+}
+.app-main .rounded-xl.border.bg-card,
+.app-main .rounded-2xl.border.bg-card,
+.app-main .rounded-3xl.border.bg-card {
+  border-color: var(--melfy-glass-border);
+  box-shadow: var(--melfy-elevation);
+}
+.app-main button,
+.app-main a,
+.melfy-topbar button,
+.melfy-topbar a {
+  -webkit-tap-highlight-color: transparent;
+}
+.app-main :is(button, a, [role="button"]) {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease, opacity 180ms ease;
+}
+.app-main :is(input, select, textarea, [role="combobox"]) {
+  border-radius: 14px;
+}
+.app-main .rounded-xl { border-radius: 1.1rem; }
+.app-main .rounded-2xl { border-radius: 1.35rem; }
+.app-main .rounded-3xl { border-radius: 1.8rem; }
+.melfy-dynamic-island {
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: 0 16px 44px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.melfy-fab {
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--primary) 25%, transparent), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.melfy-report-hero {
+  background:
+    radial-gradient(circle at 88% 5%, rgba(110,231,183,.18), transparent 32%),
+    linear-gradient(135deg, #064e3b 0%, #022c22 56%, #047857 100%);
+  box-shadow: 0 22px 55px rgba(2,44,34,.28), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.melfy-report-stat {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--card) 94%, white 6%), var(--card));
+  box-shadow: var(--melfy-elevation);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+@media (hover:hover) and (pointer:fine) {
+  .melfy-report-stat:hover { transform: translateY(-3px); box-shadow: 0 20px 45px rgba(0,0,0,.22); }
+  .app-main .rounded-2xl.border.bg-card:hover { border-color: color-mix(in srgb, var(--primary) 24%, var(--border)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .app-main :is(button, a, [role="button"]), .melfy-report-stat { transition: none; }
+}
