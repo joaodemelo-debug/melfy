@@ -1,22 +1,17 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, FileSpreadsheet, History, Sparkles } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { ChevronDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { useCategories, useTransactions, usePlan, useCurrentUser } from "@/lib/data";
-import { Button } from "@/components/ui/button";
-import { UpgradeButton } from "@/components/upgrade-notice";
-import { exportMonthCSV, printMonthReport } from "@/lib/report-export";
-import { dateLabel, money, monthLabel, num } from "@/lib/format";
+import { useCategories, useTransactions } from "@/lib/data";
+import { money, monthLabel, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
   staticData: { sitemap: false },
   head: () => ({ meta: [
     { title: "Relatórios — Melfy" },
-    { name: "description", content: "Uma visão clara e elegante da sua vida financeira." },
+    { name: "description", content: "Uma visão clara da sua vida financeira." },
     { property: "og:title", content: "Relatórios — Melfy" },
   ] }),
   component: ReportsPage,
@@ -27,157 +22,102 @@ const CATEGORY_COLORS = ["#83d7ef", "#f5a16d", "#64bd88", "#b879ed", "#6578e8", 
 function ReportsPage() {
   const { data: transactions = [] } = useTransactions();
   const { data: categories = [] } = useCategories();
-  const { can } = usePlan();
-  const { data: user } = useCurrentUser();
-  const now = new Date();
-  const [year, setYear] = useState(String(now.getFullYear()));
-  const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, "0"));
-  const [categoryType, setCategoryType] = useState<"expense" | "income">("expense");
+  const today = new Date();
+  const [period, setPeriod] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [type, setType] = useState<"expense" | "income">("expense");
   const [catId, setCatId] = useState("all");
+  const prefix = `${period.getFullYear()}-${String(period.getMonth() + 1).padStart(2, "0")}`;
+  const periodName = monthLabel(`${prefix}-01`);
 
-  const years = useMemo(() => {
-    const values = new Set(transactions.map((t) => t.tx_date.slice(0, 4)));
-    values.add(String(now.getFullYear()));
-    return Array.from(values).sort().reverse();
-  }, [transactions]);
-
-  const prefix = `${year}-${month}`;
-  const monthRows = useMemo(() => transactions.filter(
-    (t) => t.tx_date.startsWith(prefix) && (catId === "all" || t.category_id === catId),
-  ), [transactions, prefix, catId]);
+  const rows = useMemo(() => transactions.filter((tx) =>
+    tx.tx_date.startsWith(prefix) && tx.type === type && (catId === "all" || tx.category_id === catId)
+  ), [transactions, prefix, type, catId]);
 
   const categoryRows = useMemo(() => {
     const totals = new Map<string, number>();
-    for (const tx of monthRows) {
-      if (tx.type !== categoryType) continue;
+    for (const tx of rows) {
       const key = tx.category_id ?? "sem";
       totals.set(key, (totals.get(key) ?? 0) + num(tx.amount));
     }
-    return Array.from(totals.entries()).map(([id, value], index) => ({
+    return Array.from(totals.entries()).map(([id, value]) => ({
       id,
       name: categories.find((category) => category.id === id)?.name ?? "Sem categoria",
       value,
-      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+      color: id === "sem" ? "#858b91" : CATEGORY_COLORS[Math.max(0, categories.findIndex((category) => category.id === id)) % CATEGORY_COLORS.length],
     })).sort((a, b) => b.value - a.value);
-  }, [monthRows, categories, categoryType]);
+  }, [rows, categories]);
 
   const total = categoryRows.reduce((sum, row) => sum + row.value, 0);
-  const income = monthRows.filter((tx) => tx.type === "income").reduce((sum, tx) => sum + num(tx.amount), 0);
-  const expense = monthRows.filter((tx) => tx.type === "expense").reduce((sum, tx) => sum + num(tx.amount), 0);
-  const net = income - expense;
-  const count = monthRows.length;
-  const monthName = monthLabel(`${prefix}-01`);
-  const latestRows = [...monthRows].filter((tx) => tx.type === categoryType)
-    .sort((a, b) => b.tx_date.localeCompare(a.tx_date)).slice(0, 5);
+  const shiftMonth = (amount: number) => setPeriod((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
 
   return (
-    <div className="melfy-reports space-y-5 sm:space-y-6">
-      <PageHeader title="Relatórios" subtitle="Veja para onde vai o seu dinheiro." action={
-        can("export") ? (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => printMonthReport({ prefix, rows: monthRows, categories, owner: user?.email ?? "" })}><Download className="mr-2 size-4" /> PDF</Button>
-            <Button size="sm" variant="outline" onClick={() => exportMonthCSV(prefix, monthRows, categories)}><FileSpreadsheet className="mr-2 size-4" /> CSV</Button>
-          </div>
-        ) : <UpgradeButton size="sm" variant="outline">🔒 Exportar</UpgradeButton>
-      } />
-
-      <section className="melfy-statistics-panel overflow-hidden rounded-[2rem] p-4 text-white shadow-2xl sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <main className="melfy-reports-page -mx-4 -mt-4 min-h-[calc(100dvh-4rem)] px-4 pb-8 pt-5 text-white sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-7">
+      <div className="mx-auto flex w-full max-w-2xl flex-col">
+        <header className="flex items-center justify-between">
           <div>
-            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-white/55"><Sparkles className="size-3.5" /> Estatísticas</div>
-            <h2 className="text-xl font-semibold tracking-tight">{monthName}</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-white/40">Melfy · Estatísticas</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Relatórios</h1>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[.07] px-2 py-1">
-            <CalendarDays className="ml-1 size-4 text-white/55" />
-            <Select value={month} onValueChange={setMonth}>
-              <SelectTrigger aria-label="Selecionar mês" className="h-8 w-[105px] border-0 bg-transparent text-white shadow-none focus:ring-white/20"><SelectValue /></SelectTrigger>
-              <SelectContent>{Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => <SelectItem key={m} value={m}>{monthLabel(`${year}-${m}-01`).split(" de ")[0]}</SelectItem>)}</SelectContent>
-            </Select>
-            <Select value={year} onValueChange={setYear}>
-              <SelectTrigger aria-label="Selecionar ano" className="h-8 w-[78px] border-0 bg-transparent text-white shadow-none focus:ring-white/20"><SelectValue /></SelectTrigger>
-              <SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-            </Select>
+          <div className="flex items-center gap-1 rounded-full bg-white/[.06] p-1">
+            <button type="button" aria-label="Mês anterior" onClick={() => shiftMonth(-1)} className="flex size-8 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"><ArrowLeft className="size-4" /></button>
+            <span className="min-w-[112px] text-center text-xs font-medium capitalize text-white/80">{periodName}</span>
+            <button type="button" aria-label="Próximo mês" onClick={() => shiftMonth(1)} disabled={prefix >= `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`} className="flex size-8 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-20"><ArrowRight className="size-4" /></button>
           </div>
+        </header>
+
+        <div className="melfy-report-island mx-auto mt-7 grid w-full max-w-[440px] grid-cols-[1fr_1.2fr_1fr] items-center gap-1 rounded-full p-1.5">
+          <button type="button" onClick={() => setType("expense")} className={cn("min-w-0 rounded-full px-2 py-3 text-xs font-semibold transition sm:text-sm", type === "expense" ? "bg-white text-[#18211c] shadow-md" : "text-white/55 hover:text-white")}>Saídas</button>
+          <Select value={catId} onValueChange={setCatId}>
+            <SelectTrigger aria-label="Filtrar por categoria" className="h-10 min-w-0 justify-center gap-1 rounded-full border-0 bg-white/[.09] px-2 text-xs font-semibold text-white shadow-none focus:ring-0 sm:text-sm"><span className="truncate"><SelectValue placeholder="Categoria" /></span><ChevronDown className="size-3 shrink-0 opacity-60" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent>
+          </Select>
+          <button type="button" onClick={() => setType("income")} className={cn("min-w-0 rounded-full px-2 py-3 text-xs font-semibold transition sm:text-sm", type === "income" ? "bg-white text-[#18211c] shadow-md" : "text-white/55 hover:text-white")}>Entradas</button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex rounded-full bg-white/[.07] p-1">
-            <button type="button" onClick={() => setCategoryType("expense")} className={cn("rounded-full px-4 py-2 text-sm font-medium transition", categoryType === "expense" ? "bg-white text-[#14221c] shadow-sm" : "text-white/55")}>Despesas</button>
-            <button type="button" onClick={() => setCategoryType("income")} className={cn("rounded-full px-4 py-2 text-sm font-medium transition", categoryType === "income" ? "bg-white text-[#14221c] shadow-sm" : "text-white/55")}>Receitas</button>
-          </div>
-          <div className="min-w-[150px]">
-            <Label className="sr-only">Filtrar categoria</Label>
-            <Select value={catId} onValueChange={setCatId}>
-              <SelectTrigger className="h-9 rounded-full border-white/10 bg-white/[.07] text-xs text-white shadow-none"><SelectValue placeholder="Todas as categorias" /></SelectTrigger>
-              <SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="relative mx-auto mt-2 h-[280px] w-full max-w-[360px] sm:mt-4 sm:h-[340px]">
-          {categoryRows.length > 0 ? (
-            <>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={categoryRows} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="66%" outerRadius="88%" paddingAngle={4} cornerRadius={13} stroke="none" animationDuration={700}>
-                    {categoryRows.map((row) => <Cell key={row.id} fill={row.color} />)}
-                  </Pie>
-                  <Tooltip formatter={(value: number | string) => `${money(Number(value))} MT`} contentStyle={{ borderRadius: 14, border: "1px solid rgba(255,255,255,.12)", background: "#18201d", color: "#fff" }} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[11px] font-medium uppercase tracking-[.18em] text-white/45">{categoryType === "expense" ? "Total de despesas" : "Total de receitas"}</span>
-                <strong className="tnum mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{money(total)}</strong>
-                <span className="mt-1 text-xs font-medium text-white/45">MZN</span>
-              </div>
-            </>
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <div className="mb-3 flex size-20 items-center justify-center rounded-full border border-dashed border-white/20 text-white/35"><Sparkles className="size-7" /></div>
-              <p className="font-medium text-white/75">Sem dados para apresentar</p>
-              <p className="mt-1 text-xs text-white/40">Registe movimentos neste período para ver as estatísticas.</p>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-2 grid grid-cols-1 gap-x-7 gap-y-3 sm:grid-cols-2">
-          {categoryRows.map((row) => (
-            <div key={row.id} className="flex min-w-0 items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
-                <span className="truncate text-sm text-white/60">{row.name}</span>
-              </div>
-              <span className="tnum shrink-0 text-sm font-semibold text-white/85">{money(row.value)} MT</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
-          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Receitas</p><p className="tnum mt-1 truncate text-sm font-semibold text-emerald-300">{money(income)} MT</p></div>
-          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Despesas</p><p className="tnum mt-1 truncate text-sm font-semibold text-rose-300">{money(expense)} MT</p></div>
-          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Saldo líquido</p><p className="tnum mt-1 truncate text-sm font-semibold text-white">{money(net)} MT</p></div>
-        </div>
-      </section>
-
-      <section className="rounded-[1.75rem] border bg-card p-4 shadow-sm sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div><h3 className="font-semibold">Movimentos recentes</h3><p className="mt-1 text-xs text-muted-foreground">{count} registos no período selecionado</p></div>
-          <a href="/movimentacoes" className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold text-foreground transition hover:bg-muted"><History className="size-3.5" /> Histórico</a>
-        </div>
-        {latestRows.length === 0 ? <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">Não existem movimentos deste tipo no período.</p> : (
-          <div className="divide-y">
-            {latestRows.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", categoryType === "income" ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-400")}>{categoryType === "income" ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}</span>
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{tx.description || (categoryType === "income" ? "Receita" : "Despesa")}</p><p className="mt-1 text-xs text-muted-foreground">{dateLabel(tx.tx_date)} · {categories.find((c) => c.id === tx.category_id)?.name ?? "Sem categoria"}</p></div>
+        <section className="mt-5">
+          <div className="relative mx-auto h-[310px] w-full max-w-[390px] sm:h-[360px]">
+            {categoryRows.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={categoryRows} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="65%" outerRadius="88%" paddingAngle={4} cornerRadius={14} stroke="none" animationDuration={650}>
+                      {categoryRows.map((row) => <Cell key={row.id} fill={row.color} />)}
+                    </Pie>
+                    <Tooltip formatter={(value: number | string) => `${money(Number(value))} MT`} contentStyle={{ borderRadius: 14, border: "1px solid rgba(255,255,255,.12)", background: "#18201d", color: "#fff" }} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-[10px] font-semibold uppercase tracking-[.2em] text-white/40">{type === "expense" ? "Total de saídas" : "Total de entradas"}</span>
+                  <strong className="tnum mt-1 text-[2.65rem] font-bold leading-none tracking-tight sm:text-5xl">{money(total)}</strong>
+                  <span className="mt-2 text-xs font-medium tracking-wide text-white/40">MZN</span>
                 </div>
-                <span className="tnum shrink-0 text-sm font-bold">{money(tx.amount)} MT</span>
+              </>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <div className="mb-4 size-24 rounded-full border-[14px] border-dashed border-white/10" />
+                <p className="text-sm font-medium text-white/75">Ainda sem {type === "expense" ? "saídas" : "entradas"}</p>
+                <p className="mt-1 max-w-[230px] text-xs text-white/40">Quando registar movimentos, as categorias vão aparecer aqui.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="mx-auto mt-1 grid w-full max-w-[440px] grid-cols-2 gap-x-6 gap-y-4 px-2 sm:gap-x-10">
+            {categoryRows.map((row) => (
+              <div key={row.id} className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+                  <span className="truncate text-[13px] text-white/55">{row.name}</span>
+                </div>
+                <span className="tnum shrink-0 text-[13px] font-semibold text-white/85">{money(row.value)}</span>
               </div>
             ))}
           </div>
-        )}
-      </section>
-      <p className="pb-2 text-center text-xs text-muted-foreground">Estatísticas calculadas a partir dos movimentos registados no Melfy.</p>
-    </div>
+        </section>
+
+        <div className="mt-10 flex justify-center pb-4">
+          <Link to="/movimentacoes" className="rounded-full border border-white/25 px-8 py-2.5 text-sm font-medium text-white/75 transition hover:border-white/50 hover:bg-white/[.06] hover:text-white">Movimentos</Link>
+        </div>
+      </div>
+    </main>
   );
 }
