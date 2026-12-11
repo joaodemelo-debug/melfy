@@ -854,3 +854,19 @@ body { -webkit-tap-highlight-color: transparent; }
   html { scroll-behavior: auto; }
   .app-main :is(button, a, [role="button"]), .melfy-report-stat { transition: none; }
 }
+
+
+/* Relatórios — painel de estatísticas inspirado em interfaces financeiras premium. */
+.melfy-statistics-panel {
+  background:
+    radial-gradient(circle at 50% 43%, rgba(49, 94, 73, .22), transparent 34%),
+    radial-gradient(circle at 100% 0%, rgba(104, 139, 114, .12), transparent 32%),
+    linear-gradient(145deg, #202522 0%, #171c19 58%, #111713 100%);
+  border: 1px solid rgba(255,255,255,.075);
+  box-shadow: 0 24px 60px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.melfy-statistics-panel [data-slot="select-trigger"] { color: white; }
+.melfy-statistics-panel .recharts-pie-sector { outline: none; }
+@media (max-width: 639px) {
+  .melfy-statistics-panel { border-radius: 1.65rem; }
+}
