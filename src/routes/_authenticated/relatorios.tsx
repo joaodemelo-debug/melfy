@@ -1,22 +1,15 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
-import {
-  ArrowDownRight, ArrowUpRight, CalendarDays, ChartNoAxesCombined, Download,
-  FileSpreadsheet, Sparkles, TrendingDown, TrendingUp, Wallet,
-} from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, FileSpreadsheet, History, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useCategories, useTransactions, usePlan, useCurrentUser } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { UpgradeButton } from "@/components/upgrade-notice";
 import { exportMonthCSV, printMonthReport } from "@/lib/report-export";
-import { dateLabel, money, monthLabel, num, shortMonth } from "@/lib/format";
+import { dateLabel, money, monthLabel, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
@@ -29,6 +22,8 @@ export const Route = createFileRoute("/_authenticated/relatorios")({
   component: ReportsPage,
 });
 
+const CATEGORY_COLORS = ["#83d7ef", "#f5a16d", "#64bd88", "#b879ed", "#6578e8", "#e5e99a", "#a4ed8b", "#e0525c", "#858b91", "#e8c36b"];
+
 function ReportsPage() {
   const { data: transactions = [] } = useTransactions();
   const { data: categories = [] } = useCategories();
@@ -37,8 +32,8 @@ function ReportsPage() {
   const now = new Date();
   const [year, setYear] = useState(String(now.getFullYear()));
   const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, "0"));
+  const [categoryType, setCategoryType] = useState<"expense" | "income">("expense");
   const [catId, setCatId] = useState("all");
-  const [chartMode, setChartMode] = useState<"flow" | "balance">("flow");
 
   const years = useMemo(() => {
     const values = new Set(transactions.map((t) => t.tx_date.slice(0, 4)));
@@ -50,137 +45,139 @@ function ReportsPage() {
   const monthRows = useMemo(() => transactions.filter(
     (t) => t.tx_date.startsWith(prefix) && (catId === "all" || t.category_id === catId),
   ), [transactions, prefix, catId]);
-  const income = monthRows.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
-  const expense = monthRows.filter((t) => t.type === "expense").reduce((s, t) => s + num(t.amount), 0);
+
+  const categoryRows = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const tx of monthRows) {
+      if (tx.type !== categoryType) continue;
+      const key = tx.category_id ?? "sem";
+      totals.set(key, (totals.get(key) ?? 0) + num(tx.amount));
+    }
+    return Array.from(totals.entries()).map(([id, value], index) => ({
+      id,
+      name: categories.find((category) => category.id === id)?.name ?? "Sem categoria",
+      value,
+      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+    })).sort((a, b) => b.value - a.value);
+  }, [monthRows, categories, categoryType]);
+
+  const total = categoryRows.reduce((sum, row) => sum + row.value, 0);
+  const income = monthRows.filter((tx) => tx.type === "income").reduce((sum, tx) => sum + num(tx.amount), 0);
+  const expense = monthRows.filter((tx) => tx.type === "expense").reduce((sum, tx) => sum + num(tx.amount), 0);
   const net = income - expense;
   const count = monthRows.length;
-  const expenseShare = income > 0 ? Math.min(100, (expense / income) * 100) : 0;
-
-  const evolution = useMemo(() => Array.from({ length: 12 }, (_, i) => {
-    const p = `${year}-${String(i + 1).padStart(2, "0")}`;
-    const rows = transactions.filter((t) => t.tx_date.startsWith(p) && (catId === "all" || t.category_id === catId));
-    const inc = rows.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
-    const exp = rows.filter((t) => t.type === "expense").reduce((s, t) => s + num(t.amount), 0);
-    return { month: shortMonth(`${p}-01`), Receitas: inc, Despesas: exp, Saldo: inc - exp };
-  }), [transactions, year, catId]);
-
-  const byCategory = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const t of monthRows) {
-      if (t.type !== "expense") continue;
-      const key = t.category_id ?? "sem";
-      map.set(key, (map.get(key) ?? 0) + num(t.amount));
-    }
-    return Array.from(map.entries()).map(([id, value]) => ({
-      id, name: categories.find((c) => c.id === id)?.name ?? "Sem categoria", value,
-    })).sort((a, b) => b.value - a.value);
-  }, [monthRows, categories]);
-
-  const biggest = [...monthRows].filter((t) => t.type === "expense")
-    .sort((a, b) => num(b.amount) - num(a.amount)).slice(0, 6);
-  const topCategory = byCategory[0];
   const monthName = monthLabel(`${prefix}-01`);
+  const latestRows = [...monthRows].filter((tx) => tx.type === categoryType)
+    .sort((a, b) => b.tx_date.localeCompare(a.tx_date)).slice(0, 5);
 
   return (
-    <div className="melfy-reports space-y-5 sm:space-y-7">
-      <PageHeader title="Relatórios" subtitle="A sua vida financeira, com outra perspetiva." action={
+    <div className="melfy-reports space-y-5 sm:space-y-6">
+      <PageHeader title="Relatórios" subtitle="Veja para onde vai o seu dinheiro." action={
         can("export") ? (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => printMonthReport({ prefix, rows: monthRows, categories, owner: user?.email ?? "" })}><Download className="mr-2 size-4" /> PDF</Button>
             <Button size="sm" variant="outline" onClick={() => exportMonthCSV(prefix, monthRows, categories)}><FileSpreadsheet className="mr-2 size-4" /> CSV</Button>
           </div>
-        ) : <UpgradeButton size="sm" variant="outline">🔒 Exportar relatório</UpgradeButton>
+        ) : <UpgradeButton size="sm" variant="outline">🔒 Exportar</UpgradeButton>
       } />
 
-      <section className="melfy-report-hero relative isolate overflow-hidden rounded-[2rem] p-5 text-white shadow-2xl sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border-[36px] border-white/[0.07]" />
-        <div className="pointer-events-none absolute -bottom-28 right-1/4 size-64 rounded-full bg-emerald-300/10 blur-3xl" />
-        <div className="relative flex flex-col gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald-100/80"><Sparkles className="size-4" /> Visão financeira</div>
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{monthName}</h2>
-              <p className="mt-1 text-sm text-white/65">Um momento para perceber o seu progresso.</p>
-            </div>
-            <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 p-2 backdrop-blur-xl">
-              <CalendarDays className="ml-1 size-4 text-white/70" />
-              <Select value={month} onValueChange={setMonth}>
-                <SelectTrigger aria-label="Selecionar mês" className="h-9 w-[118px] border-0 bg-transparent text-white shadow-none focus:ring-white/30"><SelectValue /></SelectTrigger>
-                <SelectContent>{Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => <SelectItem key={m} value={m}>{monthLabel(`${year}-${m}-01`).split(" de ")[0]}</SelectItem>)}</SelectContent>
-              </Select>
-              <Select value={year} onValueChange={setYear}>
-                <SelectTrigger aria-label="Selecionar ano" className="h-9 w-[88px] border-0 bg-transparent text-white shadow-none focus:ring-white/30"><SelectValue /></SelectTrigger>
-                <SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/15 bg-white/[0.09] p-4 backdrop-blur-xl">
-              <div className="flex items-center gap-2 text-sm text-emerald-100/80"><ArrowUpRight className="size-4" /> Receitas</div>
-              <p className="tnum mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{money(income)} <span className="text-xs font-medium text-white/60">MT</span></p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/[0.09] p-4 backdrop-blur-xl">
-              <div className="flex items-center gap-2 text-sm text-rose-100/80"><ArrowDownRight className="size-4" /> Despesas</div>
-              <p className="tnum mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{money(expense)} <span className="text-xs font-medium text-white/60">MT</span></p>
-            </div>
-            <div className="rounded-2xl border border-white/20 bg-white/[0.15] p-4 backdrop-blur-xl">
-              <div className="flex items-center gap-2 text-sm text-white/75"><Wallet className="size-4" /> Saldo do período</div>
-              <p className="tnum mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{money(net)} <span className="text-xs font-medium text-white/60">MT</span></p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/80 p-3 shadow-sm backdrop-blur-xl sm:px-4">
-        <div><p className="text-sm font-semibold">Personalizar análise</p><p className="text-xs text-muted-foreground">Filtre os dados apresentados.</p></div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1"><Label className="text-xs">Categoria</Label><Select value={catId} onValueChange={setCatId}><SelectTrigger className="h-9 w-[180px] rounded-xl"><SelectValue placeholder="Todas as categorias" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-          <Button size="sm" variant="ghost" className="h-9 rounded-xl" onClick={() => { setCatId("all"); setMonth(String(now.getMonth() + 1).padStart(2, "0")); setYear(String(now.getFullYear())); }}>Limpar filtros</Button>
-        </div>
-      </div>
-
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="melfy-report-stat rounded-2xl border bg-card p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Movimentos analisados</span><ChartNoAxesCombined className="size-5 text-primary" /></div><p className="tnum mt-3 text-3xl font-bold">{count}</p><p className="mt-1 text-xs text-muted-foreground">Registos neste período</p></div>
-        <div className="melfy-report-stat rounded-2xl border bg-card p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Peso das despesas</span><TrendingDown className="size-5 text-rose-500" /></div><p className="tnum mt-3 text-3xl font-bold">{expenseShare.toFixed(1)}%</p><div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-rose-500 transition-all duration-500" style={{ width: `${expenseShare}%` }} /></div><p className="mt-1 text-xs text-muted-foreground">Despesas em relação às receitas</p></div>
-        <div className="melfy-report-stat rounded-2xl border bg-card p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Maior categoria</span><TrendingUp className="size-5 text-primary" /></div><p className="mt-3 truncate text-xl font-bold">{topCategory?.name ?? "—"}</p><p className="tnum mt-1 text-xs text-muted-foreground">{topCategory ? `${money(topCategory.value)} MT em despesas` : "Sem despesas registadas"}</p></div>
-      </section>
-
-      <section className="rounded-[1.75rem] border bg-card p-4 shadow-sm sm:p-6">
+      <section className="melfy-statistics-panel overflow-hidden rounded-[2rem] p-4 text-white shadow-2xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="font-bold">Ritmo financeiro</h3><p className="mt-1 text-xs text-muted-foreground">Acompanhe a evolução ao longo de {year}.</p></div>
-          <div className="flex rounded-xl bg-muted p-1">
-            <button type="button" onClick={() => setChartMode("flow")} className={cn("rounded-lg px-3 py-2 text-xs font-semibold transition", chartMode === "flow" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>Receitas e despesas</button>
-            <button type="button" onClick={() => setChartMode("balance")} className={cn("rounded-lg px-3 py-2 text-xs font-semibold transition", chartMode === "balance" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>Saldo</button>
+          <div>
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-white/55"><Sparkles className="size-3.5" /> Estatísticas</div>
+            <h2 className="text-xl font-semibold tracking-tight">{monthName}</h2>
+          </div>
+          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[.07] px-2 py-1">
+            <CalendarDays className="ml-1 size-4 text-white/55" />
+            <Select value={month} onValueChange={setMonth}>
+              <SelectTrigger aria-label="Selecionar mês" className="h-8 w-[105px] border-0 bg-transparent text-white shadow-none focus:ring-white/20"><SelectValue /></SelectTrigger>
+              <SelectContent>{Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => <SelectItem key={m} value={m}>{monthLabel(`${year}-${m}-01`).split(" de ")[0]}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={year} onValueChange={setYear}>
+              <SelectTrigger aria-label="Selecionar ano" className="h-8 w-[78px] border-0 bg-transparent text-white shadow-none focus:ring-white/20"><SelectValue /></SelectTrigger>
+              <SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
         </div>
-        <div className="mt-5 h-[280px] w-full sm:h-[340px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={evolution} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 5" vertical={false} stroke="var(--border)" opacity={0.65} />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} fontSize={11} tick={{ fill: "var(--muted-foreground)" }} />
-              <YAxis tickLine={false} axisLine={false} fontSize={10} width={64} tick={{ fill: "var(--muted-foreground)" }} />
-              <Tooltip formatter={(v: number | string) => `${money(Number(v))} MT`} contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", background: "var(--popover)", color: "var(--popover-foreground)" }} />
-              {chartMode === "flow" ? <>
-                <Line type="monotone" dataKey="Receitas" stroke="#34d399" strokeWidth={3} dot={false} activeDot={{ r: 5 }} />
-                <Line type="monotone" dataKey="Despesas" stroke="#fb7185" strokeWidth={3} dot={false} activeDot={{ r: 5 }} />
-              </> : <Line type="monotone" dataKey="Saldo" stroke="#60a5fa" strokeWidth={3} dot={false} activeDot={{ r: 5 }} />}
-            </LineChart>
-          </ResponsiveContainer>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex rounded-full bg-white/[.07] p-1">
+            <button type="button" onClick={() => setCategoryType("expense")} className={cn("rounded-full px-4 py-2 text-sm font-medium transition", categoryType === "expense" ? "bg-white text-[#14221c] shadow-sm" : "text-white/55")}>Despesas</button>
+            <button type="button" onClick={() => setCategoryType("income")} className={cn("rounded-full px-4 py-2 text-sm font-medium transition", categoryType === "income" ? "bg-white text-[#14221c] shadow-sm" : "text-white/55")}>Receitas</button>
+          </div>
+          <div className="min-w-[150px]">
+            <Label className="sr-only">Filtrar categoria</Label>
+            <Select value={catId} onValueChange={setCatId}>
+              <SelectTrigger className="h-9 rounded-full border-white/10 bg-white/[.07] text-xs text-white shadow-none"><SelectValue placeholder="Todas as categorias" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">{chartMode === "flow" ? <><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-emerald-400" /> Receitas</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-rose-400" /> Despesas</span></> : <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-blue-400" /> Saldo mensal</span>}</div>
+
+        <div className="relative mx-auto mt-2 h-[280px] w-full max-w-[360px] sm:mt-4 sm:h-[340px]">
+          {categoryRows.length > 0 ? (
+            <>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={categoryRows} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="66%" outerRadius="88%" paddingAngle={4} cornerRadius={13} stroke="none" animationDuration={700}>
+                    {categoryRows.map((row) => <Cell key={row.id} fill={row.color} />)}
+                  </Pie>
+                  <Tooltip formatter={(value: number | string) => `${money(Number(value))} MT`} contentStyle={{ borderRadius: 14, border: "1px solid rgba(255,255,255,.12)", background: "#18201d", color: "#fff" }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[11px] font-medium uppercase tracking-[.18em] text-white/45">{categoryType === "expense" ? "Total de despesas" : "Total de receitas"}</span>
+                <strong className="tnum mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{money(total)}</strong>
+                <span className="mt-1 text-xs font-medium text-white/45">MZN</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <div className="mb-3 flex size-20 items-center justify-center rounded-full border border-dashed border-white/20 text-white/35"><Sparkles className="size-7" /></div>
+              <p className="font-medium text-white/75">Sem dados para apresentar</p>
+              <p className="mt-1 text-xs text-white/40">Registe movimentos neste período para ver as estatísticas.</p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-2 grid grid-cols-1 gap-x-7 gap-y-3 sm:grid-cols-2">
+          {categoryRows.map((row) => (
+            <div key={row.id} className="flex min-w-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+                <span className="truncate text-sm text-white/60">{row.name}</span>
+              </div>
+              <span className="tnum shrink-0 text-sm font-semibold text-white/85">{money(row.value)} MT</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
+          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Receitas</p><p className="tnum mt-1 truncate text-sm font-semibold text-emerald-300">{money(income)} MT</p></div>
+          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Despesas</p><p className="tnum mt-1 truncate text-sm font-semibold text-rose-300">{money(expense)} MT</p></div>
+          <div><p className="text-[10px] uppercase tracking-wider text-white/40">Saldo líquido</p><p className="tnum mt-1 truncate text-sm font-semibold text-white">{money(net)} MT</p></div>
+        </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-[1.75rem] border bg-card p-4 shadow-sm sm:p-6">
-          <div className="mb-5"><h3 className="font-bold">Onde utiliza o seu dinheiro</h3><p className="mt-1 text-xs text-muted-foreground">Distribuição das despesas por categoria.</p></div>
-          {byCategory.length === 0 ? <p className="rounded-xl bg-muted/50 p-5 text-sm text-muted-foreground">Ainda não existem despesas neste período.</p> : <div className="space-y-4">{byCategory.map((row, index) => <div key={row.id}><div className="tnum mb-2 flex items-center justify-between gap-3 text-sm"><span className="font-medium">{row.name}</span><span className="font-semibold">{money(row.value)} MT</span></div><div className="h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${expense > 0 ? (row.value / expense) * 100 : 0}%`, opacity: Math.max(.48, 1 - index * .09) }} /></div></div>)}</div>}
+      <section className="rounded-[1.75rem] border bg-card p-4 shadow-sm sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div><h3 className="font-semibold">Movimentos recentes</h3><p className="mt-1 text-xs text-muted-foreground">{count} registos no período selecionado</p></div>
+          <a href="/movimentacoes" className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold text-foreground transition hover:bg-muted"><History className="size-3.5" /> Histórico</a>
         </div>
-        <div className="rounded-[1.75rem] border bg-card p-4 shadow-sm sm:p-6">
-          <div className="mb-4"><h3 className="font-bold">Movimentos de maior valor</h3><p className="mt-1 text-xs text-muted-foreground">As despesas mais expressivas do período.</p></div>
-          {biggest.length === 0 ? <p className="rounded-xl bg-muted/50 p-5 text-sm text-muted-foreground">Sem despesas para apresentar.</p> : <div className="divide-y">{biggest.map((t) => <div key={t.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{t.description || "Despesa"}</p><p className="mt-1 text-xs text-muted-foreground">{dateLabel(t.tx_date)}</p></div><span className="tnum shrink-0 text-sm font-bold">{money(t.amount)} MT</span></div>)}</div>}
-        </div>
+        {latestRows.length === 0 ? <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">Não existem movimentos deste tipo no período.</p> : (
+          <div className="divide-y">
+            {latestRows.map((tx) => (
+              <div key={tx.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", categoryType === "income" ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-400")}>{categoryType === "income" ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}</span>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{tx.description || (categoryType === "income" ? "Receita" : "Despesa")}</p><p className="mt-1 text-xs text-muted-foreground">{dateLabel(tx.tx_date)} · {categories.find((c) => c.id === tx.category_id)?.name ?? "Sem categoria"}</p></div>
+                </div>
+                <span className="tnum shrink-0 text-sm font-bold">{money(tx.amount)} MT</span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
-      <p className="pb-2 text-center text-xs text-muted-foreground">Os relatórios refletem os movimentos registados no Melfy. {count} registo(s) considerados.</p>
+      <p className="pb-2 text-center text-xs text-muted-foreground">Estatísticas calculadas a partir dos movimentos registados no Melfy.</p>
     </div>
   );
 }
