@@ -8,15 +8,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { NotificationCenter } from "@/components/notification-center";
-import { buildAlerts } from "@/lib/alerts";
 import {
   accountBalances,
   useAccounts,
-  useBudgetCategories,
-  useBudgets,
   useCategories,
-  useCurrentUser,
   useLoanPayments,
   useTransactions,
 } from "@/lib/data";
@@ -55,13 +50,10 @@ function Dashboard() {
   const [selectedAccount, setSelectedAccount] = useState<string>("all");
   const period = useMemo(() => monthPeriod(0), []);
   const hidden = usePrivacy();
-  const { data: user } = useCurrentUser();
   const { data: transactions = [] } = useTransactions();
   const { data: payments = [] } = useLoanPayments();
   const { data: categories = [] } = useCategories();
   const { data: accounts = [] } = useAccounts();
-  const { data: budgets = [] } = useBudgets();
-  const { data: budgetCategories = [] } = useBudgetCategories();
 
   const confirmed = transactions.filter((t) => t.confirmed !== false);
   const balances = useMemo(() => accountBalances(accounts, transactions, payments), [accounts, transactions, payments]);
@@ -70,7 +62,6 @@ function Dashboard() {
   const inRange = confirmed.filter((t) => inPeriod(t.tx_date, period));
   const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
   const expense = inRange.filter((t) => t.type === "expense").reduce((s, t) => s + num(t.amount), 0);
-  const alerts = buildAlerts({ transactions, categories, budget: budgets.find((b) => b.month === period.from.slice(0, 8) + "01"), budgetCategories });
 
   const activities = useMemo(() => {
     const days = Number(activityDays);
