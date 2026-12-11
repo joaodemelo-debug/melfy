@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "src/components/melfy-connect-ios.tsx"
+      - "src/components/app-shell.tsx"
+      - "src/routes/_authenticated/inicio.tsx"
+      - "src/routes/_authenticated/relatorios.tsx"
+      - "src/styles.css"
       - "src/routes/_authenticated/configuracoes.tsx"
       - "src/integrations/supabase/types.ts"
       - "package.json"
