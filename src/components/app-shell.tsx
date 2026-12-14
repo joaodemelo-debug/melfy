@@ -23,6 +23,7 @@ import {
   Target,
   Moon,
   Sun,
+  CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -39,6 +40,7 @@ import { setPrivacy, usePrivacy } from "@/lib/privacy";
 import { useIsAdmin, usePlan, useCurrentUser } from "@/lib/data";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
+import { dateLabel, todayISO } from "@/lib/format";
 
 const NAV_GROUPS = [
   {
@@ -80,17 +82,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { hasAccess, isAdmin, isLoading } = usePlan();
-  const { data: user } = useCurrentUser();
   const accessExempt = pathname.startsWith("/configuracoes") || pathname.startsWith("/planos") || pathname.startsWith("/admin");
   const contentAllowed = hasAccess || isAdmin || accessExempt;
-  const metadata = user?.user_metadata ?? {};
-  const name = ((metadata["display_name"] as string | undefined) ?? (metadata["full_name"] as string | undefined) ?? user?.email?.split("@")[0] ?? "Utilizador") as string;
   return (
     <div className="app-shell-root min-h-screen bg-background">
       <header className="melfy-topbar sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-surface/95 px-4 py-3 backdrop-blur sm:px-6">
         <Link to="/inicio" className="shrink-0"><MelfyBrand className="text-xl [&_svg]:size-6" /></Link>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="hidden max-w-[180px] truncate text-sm font-semibold sm:block">Olá, {name.split(" ")[0]}</span>
+          <span className="inline-flex min-w-0 items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-xs font-medium text-muted-foreground sm:px-3 sm:text-sm" aria-label={`Data de hoje: ${dateLabel(todayISO())}`}>
+            <CalendarDays className="size-4 shrink-0 text-primary" />
+            <span className="truncate">{dateLabel(todayISO())}</span>
+          </span>
           <PrivacyToggle />
           <ThemeToggle />
 </div>

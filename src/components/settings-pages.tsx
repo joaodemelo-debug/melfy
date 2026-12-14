@@ -14,9 +14,11 @@ import {
   Bell,
   Crown,
   Sun,
+  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { NotificationSettings } from "@/components/notification-settings";
+import { MelfyConnectIOS } from "@/components/melfy-connect-ios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,12 +29,13 @@ import { PLANS } from "@/lib/plans";
 import { dateLabel } from "@/lib/format";
 import { applyTheme, THEME_KEY, type ThemeChoice } from "@/lib/theme";
 
-type SettingsSection = "perfil" | "aparencia" | "plano" | "notificacoes" | "regiao" | "dados" | "sessao";
+export type SettingsSection = "perfil" | "aparencia" | "plano" | "notificacoes" | "regiao" | "dados" | "sessao" | "connect";
 
 const SETTINGS_ITEMS = [
   { section: "perfil", title: "Dados pessoais", description: "Nome, contacto e palavra-passe", icon: UserRound, to: "/configuracoes/perfil" },
   { section: "aparencia", title: "Aparência", description: "Tema claro, escuro ou automático", icon: Palette, to: "/configuracoes/aparencia" },
   { section: "plano", title: "Subscrição", description: "Plano atual e validade", icon: Crown, to: "/configuracoes/subscricao" },
+  { section: "connect", title: "Melfy Connect", description: "Ligar o iPhone e sincronizar SMS M-Pesa", icon: Smartphone, to: "/configuracoes/connect" },
   { section: "notificacoes", title: "Notificações", description: "Alertas e lembretes", icon: Bell, to: "/configuracoes/notificacoes" },
   { section: "regiao", title: "Moeda e região", description: "Moeda e formato numérico", icon: Globe, to: "/configuracoes/regiao" },
   { section: "dados", title: "Dados de demonstração", description: "Gerir registos de exemplo", icon: Database, to: "/configuracoes/dados" },
@@ -47,6 +50,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
   regiao: "Moeda e região",
   dados: "Dados de demonstração",
   sessao: "Sessão",
+  connect: "Melfy Connect",
 };
 
 export function SettingsIndexPage() {
@@ -161,6 +165,7 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
       )}
 
       {section === "notificacoes" && <section className="rounded-xl border bg-card p-4 sm:p-6"><NotificationSettings /></section>}
+      {section === "connect" && <MelfyConnectIOS />}
 
       {section === "regiao" && (
         <section className="rounded-xl border bg-card p-4 sm:p-6">

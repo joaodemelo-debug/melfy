@@ -13,3 +13,4 @@
 - [ ] Preservar o acesso à área financeira num endereço próprio.
 - [ ] Refinar navegação, hierarquia visual e controlos partilhados.
 - [ ] Corrigir listas, filtros e janelas em ecrãs pequenos.
+- [ ] Resolver a falha de compilação que impede a publicação, comunicada durante este trabalho.
