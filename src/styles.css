@@ -309,7 +309,9 @@ body {
   color: var(--text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .melfy-top-pill-btn:hover {
@@ -828,7 +830,14 @@ body {
   min-width: 0;
 }
 
-.app-main :is(.rounded-xl.border.bg-card, .rounded-2xl.border.bg-card, .rounded-3xl.border.bg-card, .stat-card) {
+.app-main
+  :is(
+    .rounded-lg.border.bg-card,
+    .rounded-xl.border.bg-card,
+    .rounded-2xl.border.bg-card,
+    .rounded-3xl.border.bg-card,
+    .stat-card
+  ) {
   border-color: var(--border-hairline);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-panel);
@@ -839,10 +848,86 @@ body {
 
 :root[data-theme="light"]
   .app-main
-  :is(.rounded-xl.border.bg-card, .rounded-2xl.border.bg-card, .rounded-3xl.border.bg-card, .stat-card) {
+  :is(
+    .rounded-lg.border.bg-card,
+    .rounded-xl.border.bg-card,
+    .rounded-2xl.border.bg-card,
+    .rounded-3xl.border.bg-card,
+    .stat-card
+  ) {
   background: var(--card);
   border-color: var(--border);
   box-shadow: var(--shadow-panel);
+}
+
+.app-main .divide-y > :not(:first-child) {
+  border-color: var(--border-hairline);
+}
+
+.app-dialog {
+  background: linear-gradient(
+    165deg,
+    rgba(16, 34, 22, 0.96) 0%,
+    rgba(7, 17, 11, 0.98) 100%
+  ) !important;
+  border-color: var(--border-hairline) !important;
+  border-radius: var(--radius-card) !important;
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 var(--border-highlight),
+    0 24px 56px -14px rgba(0, 0, 0, 0.82) !important;
+}
+
+:root[data-theme="light"] .app-dialog {
+  background: #ffffff !important;
+  border-color: var(--border) !important;
+  color: var(--text-primary);
+}
+
+.melfy-sheet-surface {
+  background: linear-gradient(175deg, rgba(13, 30, 19, 0.98) 0%, rgba(6, 15, 9, 0.99) 100%);
+  border: 1px solid rgba(134, 239, 172, 0.18);
+  border-bottom: 0;
+  border-radius: 1.75rem 1.75rem 0 0;
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 -18px 48px -12px rgba(0, 0, 0, 0.85);
+}
+
+:root[data-theme="light"] .melfy-sheet-surface {
+  background: #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 -16px 40px rgba(24, 35, 26, 0.14);
+}
+
+.melfy-sheet-cta {
+  width: 100%;
+  min-height: 3.15rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #3df273 0%, #22c55e 52%, #16a34a 100%);
+  color: #04220f;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 12px 28px -8px rgba(34, 197, 94, 0.55);
+  transition:
+    transform 160ms var(--ease-spring),
+    filter 160ms ease;
+}
+
+.melfy-sheet-cta:hover {
+  filter: brightness(1.04);
+}
+
+.melfy-sheet-cta:active {
+  transform: scale(0.985);
+}
+
+.melfy-sheet-cta:disabled {
+  opacity: 0.55;
 }
 
 .stat-card-accent {
@@ -935,35 +1020,6 @@ body {
   .app-dialog form .grid-cols-2 {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* Contraste garantido nos diálogos de formulário e pagamento */
-.transaction-form-dialog,
-.transaction-form-dialog[data-state="open"] {
-  background: #ffffff !important;
-  color: #111827 !important;
-  opacity: 1 !important;
-  isolation: isolate;
-}
-.transaction-form-dialog label,
-.transaction-form-dialog [data-slot="label"],
-.transaction-form-dialog .text-sm,
-.transaction-form-dialog h2,
-.transaction-form-dialog p {
-  color: #111827 !important;
-  opacity: 1 !important;
-}
-.transaction-form-dialog input,
-.transaction-form-dialog textarea,
-.transaction-form-dialog [role="combobox"] {
-  background: #ffffff !important;
-  color: #111827 !important;
-  -webkit-text-fill-color: #111827 !important;
-}
-.transaction-form-dialog input::placeholder,
-.transaction-form-dialog textarea::placeholder {
-  color: #6b7280 !important;
-  -webkit-text-fill-color: #6b7280 !important;
 }
 
 .payment-info-dialog,

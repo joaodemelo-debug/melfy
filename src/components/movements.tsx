@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
@@ -21,17 +21,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { emojiFor } from "@/lib/emoji";
-import { ArrowDownLeft, ArrowUpRight, Camera, ChevronDown, Plus } from "lucide-react";
+import { Camera, ChevronDown, Plus, X } from "lucide-react";
 import { todayISO, num } from "@/lib/format";
+import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import {
+  accountBalances,
   useCategories,
   useSaveTransaction,
   useSaveCategory,
   useAccounts,
+  useTransactions,
+  useLoanPayments,
   usePlan,
   uploadReceipt,
-  ACCOUNT_TYPES,
   type Transaction,
 } from "@/lib/data";
 
@@ -89,11 +91,19 @@ function TransactionSheet({
 }) {
   const { data: categories = [] } = useCategories();
   const { data: accounts = [] } = useAccounts();
+  const { data: transactions = [] } = useTransactions();
+  const { data: loanPayments = [] } = useLoanPayments();
+  const hidden = usePrivacy();
   const save = useSaveTransaction();
   const saveCategory = useSaveCategory();
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const tx = state.tx;
+
+  const balances = useMemo(
+    () => accountBalances(accounts, transactions, loanPayments),
+    [accounts, transactions, loanPayments],
+  );
 
   const initialType: TxType =
     tx?.type === "income" || tx?.type === "expense" ? (tx.type as TxType) : state.type;
@@ -103,14 +113,13 @@ function TransactionSheet({
   const [description, setDescription] = useState(tx?.description ?? "");
   const [date, setDate] = useState(tx?.tx_date ?? todayISO());
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
-  const [accountId, setAccountId] = useState(tx?.account_id ?? NONE);
+  const [accountId, setAccountId] = useState(tx?.account_id ?? accounts[0]?.id ?? NONE);
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [showExtras, setShowExtras] = useState(Boolean(tx?.notes || tx?.image_path));
   const [uploading, setUploading] = useState(false);
 
   const options = categories.filter((c) => c.kind === type);
-  const catLabel = categories.find((c) => c.id === categoryId)?.name;
 
   function switchType(nextType: TxType) {
     if (nextType === type) return;
@@ -137,14 +146,14 @@ function TransactionSheet({
         account_id: accountId === NONE ? null : accountId,
         confirmed: true,
         image_path,
-        description: description.trim() || (type === "expense" ? "Despesa" : "Receita"),
+        description: description.trim() || (type === "expense" ? "Despesa" : "Entrada"),
         amount: value,
         tx_date: date,
         category_id: categoryId === NONE ? null : categoryId,
         method: null,
         notes: notes.trim() || null,
       });
-      toast.success(tx ? "Movimentação actualizada." : "Movimentação registada.");
+      toast.success(tx ? "Operação actualizada." : "Operação registada.");
       onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
@@ -156,101 +165,94 @@ function TransactionSheet({
   return (
     <>
       <Drawer open={state.open} onOpenChange={(o) => !o && onClose()} shouldScaleBackground={false}>
-        <DrawerContent className="mx-auto max-h-[88dvh] w-full max-w-lg rounded-t-[1.75rem] border border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-1 text-[var(--text-primary)] backdrop-blur-2xl sm:px-6">
-          <DrawerHeader className="px-0 pb-2 pt-3 text-left">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <DrawerTitle className="text-base font-extrabold tracking-tight">
-                  {tx ? "Editar movimento" : "Novo movimento"}
-                </DrawerTitle>
-                <DrawerDescription className="mt-0.5 text-xs text-muted-foreground">
-                  Escolha se é despesa ou receita e preencha os dados.
-                </DrawerDescription>
-              </div>
-
-              <div className="melfy-segmented" role="tablist" aria-label="Tipo de movimento">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={type === "expense"}
-                  data-active={type === "expense" ? "true" : undefined}
-                  onClick={() => switchType("expense")}
-                  className="melfy-segmented-btn inline-flex cursor-pointer items-center gap-1.5 !min-h-8 !px-3 !text-xs"
-                >
-                  <ArrowDownLeft className="size-3.5" />
-                  Despesa
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={type === "income"}
-                  data-active={type === "income" ? "true" : undefined}
-                  onClick={() => switchType("income")}
-                  className="melfy-segmented-btn inline-flex cursor-pointer items-center gap-1.5 !min-h-8 !px-3 !text-xs"
-                >
-                  <ArrowUpRight className="size-3.5" />
-                  Receita
-                </button>
-              </div>
+        <DrawerContent
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="melfy-sheet-surface mx-auto max-h-[90dvh] w-full max-w-md px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pt-0 backdrop-blur-2xl [&>div:first-child]:mt-2.5 [&>div:first-child]:h-1 [&>div:first-child]:w-10 [&>div:first-child]:bg-white/15"
+        >
+          <DrawerHeader className="flex flex-row items-center justify-between gap-3 px-0 pb-3 pt-3 text-left">
+            <div>
+              <DrawerTitle className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
+                {tx ? "Editar operação" : "Registar operação"}
+              </DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Escolha despesa ou entrada e preencha valor, descrição, categoria e conta.
+              </DrawerDescription>
             </div>
+            <DrawerClose asChild>
+              <button
+                type="button"
+                aria-label="Fechar formulário"
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--border-hairline)] bg-white/10 text-[var(--text-secondary)] transition-colors hover:bg-white/15 hover:text-[var(--text-primary)]"
+              >
+                <X className="size-4" />
+              </button>
+            </DrawerClose>
           </DrawerHeader>
 
-          <form onSubmit={submit} className="space-y-3 overflow-y-auto pt-1">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="tx-amount" className="text-xs font-semibold">
+          <form onSubmit={submit} className="space-y-3.5 overflow-y-auto pb-1">
+            <div
+              className="melfy-segmented grid w-full grid-cols-2"
+              role="tablist"
+              aria-label="Tipo de operação"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={type === "expense"}
+                data-active={type === "expense" ? "true" : undefined}
+                onClick={() => switchType("expense")}
+                className="melfy-segmented-btn cursor-pointer text-center"
+              >
+                Despesa
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={type === "income"}
+                data-active={type === "income" ? "true" : undefined}
+                onClick={() => switchType("income")}
+                className="melfy-segmented-btn cursor-pointer text-center"
+              >
+                Entrada
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-description" className="text-xs font-semibold text-foreground/90">
+                Descrição
+              </Label>
+              <input
+                id="tx-description"
+                value={description}
+                maxLength={120}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={
+                  type === "expense"
+                    ? "Ex: Supermercado, Baza, Recarga..."
+                    : "Ex: Salário, Venda, Freelance..."
+                }
+                className="melfy-input !rounded-2xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="tx-amount" className="text-xs font-semibold text-foreground/90">
                   Valor (MT)
                 </Label>
                 <input
                   id="tx-amount"
                   inputMode="decimal"
-                  autoFocus
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0,00"
-                  className="melfy-input melfy-amount text-lg font-extrabold"
+                  placeholder="250"
+                  className="melfy-input melfy-amount !rounded-2xl font-bold"
                 />
               </div>
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="tx-date" className="text-xs font-semibold">
-                  Data
-                </Label>
-                <input
-                  id="tx-date"
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="melfy-input"
-                />
-              </div>
-            </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="tx-description" className="text-xs font-semibold">
-                Descrição
-              </Label>
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-lg"
-                  aria-hidden
-                >
-                  {emojiFor(description, catLabel, type)}
-                </span>
-                <input
-                  id="tx-description"
-                  value={description}
-                  maxLength={120}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={type === "expense" ? "Ex.: Supermercado, chapa…" : "Ex.: Salário…"}
-                  className="melfy-input min-w-0"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="tx-category" className="text-xs font-semibold">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <Label htmlFor="tx-category" className="text-xs font-semibold text-foreground/90">
                     Categoria
                   </Label>
                   <button
@@ -259,7 +261,7 @@ function TransactionSheet({
                       setNewCategoryName("");
                       setCategoryDialogOpen(true);
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
                   >
                     <Plus className="size-3" /> Nova
                   </button>
@@ -268,7 +270,7 @@ function TransactionSheet({
                   id="tx-category"
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="melfy-select"
+                  className="melfy-select !rounded-2xl"
                 >
                   <option value={NONE}>Sem categoria</option>
                   {options.map((c) => (
@@ -278,85 +280,83 @@ function TransactionSheet({
                   ))}
                 </select>
               </div>
+            </div>
 
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="tx-account" className="text-xs font-semibold">
-                  Conta / carteira
-                </Label>
-                <select
-                  id="tx-account"
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="melfy-select"
-                >
-                  <option value={NONE}>
-                    {accounts.length === 0 ? "Sem conta criada" : "Não indicar"}
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-account" className="text-xs font-semibold text-foreground/90">
+                Conta
+              </Label>
+              <select
+                id="tx-account"
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                className="melfy-select !rounded-2xl"
+              >
+                <option value={NONE}>
+                  {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
+                </option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
                   </option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {ACCOUNT_TYPES[a.type]?.emoji ?? "👛"} {a.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowExtras((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown
+                  className={`size-3.5 transition-transform ${showExtras ? "rotate-180" : ""}`}
+                />
+                <span>
+                  Data ({date}) e comprovativo {showExtras ? "· ocultar" : "· opcional"}
+                </span>
+              </button>
+
+              {showExtras && (
+                <div className="mt-2.5 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] p-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="tx-date" className="text-xs font-semibold">
+                      Data
+                    </Label>
+                    <input
+                      id="tx-date"
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="melfy-input !rounded-xl"
+                    />
+                  </div>
+                  <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
+                  <div className="space-y-1">
+                    <Label htmlFor="tx-notes" className="text-xs font-semibold">
+                      Observação
+                    </Label>
+                    <Textarea
+                      id="tx-notes"
+                      className="min-h-10 resize-none border-[var(--border-hairline)] bg-background/40"
+                      value={notes}
+                      maxLength={500}
+                      rows={2}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Detalhes adicionais…"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <button
-              type="button"
-              onClick={() => setShowExtras((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              type="submit"
+              disabled={save.isPending || uploading}
+              className="melfy-sheet-cta cursor-pointer"
             >
-              <ChevronDown
-                className={`size-3.5 transition-transform ${showExtras ? "rotate-180" : ""}`}
-              />
-              {showExtras ? "Ocultar comprovativo e nota" : "Comprovativo ou nota (opcional)"}
+              {uploading ? "A guardar…" : tx ? "Guardar alterações" : "Registar operação"}
             </button>
-
-            {showExtras && (
-              <div className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] p-3">
-                <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
-                <div className="space-y-1">
-                  <Label htmlFor="tx-notes" className="text-xs font-semibold">
-                    Observação
-                  </Label>
-                  <Textarea
-                    id="tx-notes"
-                    className="min-h-10 resize-none border-[var(--border-hairline)] bg-background/40"
-                    value={notes}
-                    maxLength={500}
-                    rows={2}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Detalhes adicionais…"
-                  />
-                </div>
-              </div>
-            )}
-
-            <DrawerFooter className="flex-row gap-2 px-0 pb-0 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                className="flex-1 rounded-full"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={save.isPending || uploading}
-                className="flex-1 rounded-full font-bold"
-                style={{
-                  background: "var(--grass-gradient)",
-                  color: "#04220f",
-                }}
-              >
-                {uploading
-                  ? "A guardar…"
-                  : type === "expense"
-                    ? "Guardar despesa"
-                    : "Guardar receita"}
-              </Button>
-            </DrawerFooter>
           </form>
         </DrawerContent>
       </Drawer>
@@ -365,10 +365,10 @@ function TransactionSheet({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              Nova categoria de {type === "expense" ? "despesa" : "receita"}
+              Nova categoria de {type === "expense" ? "despesa" : "entrada"}
             </DialogTitle>
             <DialogDescription>
-              A categoria ficará disponível nesta movimentação e na página Categorias.
+              A categoria ficará disponível nesta operação e na página Categorias.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -403,7 +403,6 @@ function TransactionSheet({
               <Label htmlFor="quick-category-name">Nome da categoria</Label>
               <Input
                 id="quick-category-name"
-                autoFocus
                 maxLength={60}
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
