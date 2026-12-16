@@ -189,11 +189,9 @@ function MobileNav() {
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
   const items = [
-    { to: "/movimentacoes", label: "Movimentos", icon: ArrowLeftRight },
-    { to: "/orcamento", label: "Orçamento", icon: Target },
-    { to: "/inicio", label: "Início", icon: House },
-    { to: "/contas", label: "Contas", icon: Landmark },
-    { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
+    { to: "/movimentacoes", label: "Movimentos", icon: ArrowLeftRight, position: "start" },
+    { to: "/inicio", label: "Início", icon: House, position: "center" },
+    { to: "/contas", label: "Contas", icon: Landmark, position: "end" },
   ] as const;
   return (
     <nav aria-label="Navegação principal" className="melfy-dynamic-island fixed inset-x-0 bottom-3 z-40 mx-auto grid w-[min(94vw,560px)] grid-cols-5 items-center rounded-[2rem] border px-2 py-2 backdrop-blur-xl">
@@ -202,11 +200,13 @@ function MobileNav() {
         const central = item.to === "/inicio";
         return (
           <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined}
-            className={cn("flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[9px] font-semibold transition-all sm:text-[10px]",
-              central ? "melfy-island-home -mt-5 mx-auto size-[58px] rounded-[1.35rem] border-4 border-background text-white shadow-lg" :
-              active ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
-            <item.icon className={cn(central ? "size-6" : "size-[18px]")} />
-            <span className="max-w-full truncate">{item.label}</span>
+            className={cn(
+              item.position === "center" ? "melfy-island-center-btn" : "melfy-island-tab",
+              active && item.position !== "center" && "text-white",
+            )}>
+            <item.icon className={cn(item.position === "center" ? "size-6" : "size-[18px]")} />
+            {item.position !== "center" && <span>{item.label}</span>}
+            {item.position === "center" && <span className="sr-only">Início</span>}
           </Link>
         );
       })}
