@@ -9,19 +9,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { emojiFor } from "@/lib/emoji";
-import { Camera, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Camera, ChevronDown, Plus } from "lucide-react";
 import { todayISO, num } from "@/lib/format";
 import {
   useCategories,
@@ -37,7 +38,7 @@ import {
 type TxType = "income" | "expense";
 
 type Ctx = {
-  openTransaction: (type: TxType, tx?: Transaction) => void;
+  openTransaction: (type?: TxType, tx?: Transaction) => void;
 };
 
 const MovementsContext = createContext<Ctx | null>(null);
@@ -49,14 +50,18 @@ export function useMovements(): Ctx {
 }
 
 export function MovementsProvider({ children }: { children: ReactNode }) {
-  const [txState, setTxState] = useState<{ open: boolean; type: TxType; tx?: Transaction | undefined }>({
+  const [txState, setTxState] = useState<{
+    open: boolean;
+    type: TxType;
+    tx?: Transaction | undefined;
+  }>({
     open: false,
     type: "expense",
   });
 
   const value = useMemo<Ctx>(
     () => ({
-      openTransaction: (type, tx) => setTxState({ open: true, type, tx }),
+      openTransaction: (type = "expense", tx) => setTxState({ open: true, type, tx }),
     }),
     [],
   );
@@ -64,7 +69,7 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
   return (
     <MovementsContext.Provider value={value}>
       {children}
-      <TransactionDialog
+      <TransactionSheet
         key={`tx-${txState.tx?.id ?? txState.type}-${String(txState.open)}`}
         state={txState}
         onClose={() => setTxState((s) => ({ ...s, open: false }))}
@@ -75,7 +80,7 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
 
 const NONE = "__none__";
 
-function TransactionDialog({
+function TransactionSheet({
   state,
   onClose,
 }: {
@@ -83,24 +88,38 @@ function TransactionDialog({
   onClose: () => void;
 }) {
   const { data: categories = [] } = useCategories();
+  const { data: accounts = [] } = useAccounts();
   const save = useSaveTransaction();
   const saveCategory = useSaveCategory();
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const tx = state.tx;
-  const type = tx?.type === "income" || tx?.type === "expense" ? (tx.type as TxType) : state.type;
 
+  const initialType: TxType =
+    tx?.type === "income" || tx?.type === "expense" ? (tx.type as TxType) : state.type;
+
+  const [type, setType] = useState<TxType>(initialType);
   const [amount, setAmount] = useState(tx ? String(num(tx.amount)) : "");
   const [description, setDescription] = useState(tx?.description ?? "");
   const [date, setDate] = useState(tx?.tx_date ?? todayISO());
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
-  const [notes, setNotes] = useState(tx?.notes ?? "");
   const [accountId, setAccountId] = useState(tx?.account_id ?? NONE);
+  const [notes, setNotes] = useState(tx?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
+  const [showExtras, setShowExtras] = useState(Boolean(tx?.notes || tx?.image_path));
   const [uploading, setUploading] = useState(false);
-  const catLabel = categories.find((c) => c.id === categoryId)?.name;
 
   const options = categories.filter((c) => c.kind === type);
+  const catLabel = categories.find((c) => c.id === categoryId)?.name;
+
+  function switchType(nextType: TxType) {
+    if (nextType === type) return;
+    setType(nextType);
+    const currentCat = categories.find((c) => c.id === categoryId);
+    if (currentCat && currentCat.kind !== nextType) {
+      setCategoryId(NONE);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -136,165 +155,313 @@ function TransactionDialog({
 
   return (
     <>
-    <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="transaction-form-dialog w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] overflow-hidden p-4 sm:max-w-lg sm:p-6">
-        <DialogHeader>
-          <DialogTitle>
-            {tx ? "Editar" : "Nova"} {type === "expense" ? "despesa" : "receita"}
-          </DialogTitle>
-          <DialogDescription>
-            Valor e categoria são o essencial. O resto é opcional.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid grid-cols-2 items-start gap-x-3 gap-y-2.5">
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="amount">Valor (MT)</Label>
-            <Input
-              id="amount"
-              inputMode="decimal"
-              autoFocus
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0"
-              className="tnum h-11 text-xl font-semibold"
-            />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <Label htmlFor="date">Data</Label>
-            <Input id="date" className="h-11 min-w-0 w-full px-2 text-sm" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div className="col-span-2 min-w-0 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label>Categoria</Label>
-              <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 gap-1 px-2 text-xs text-primary" onClick={() => { setNewCategoryName(""); setCategoryDialogOpen(true); }}>
-                <Plus className="size-3.5" /> Nova
+      <Drawer open={state.open} onOpenChange={(o) => !o && onClose()} shouldScaleBackground={false}>
+        <DrawerContent className="mx-auto max-h-[88dvh] w-full max-w-lg rounded-t-[1.75rem] border border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-1 text-[var(--text-primary)] backdrop-blur-2xl sm:px-6">
+          <DrawerHeader className="px-0 pb-2 pt-3 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <DrawerTitle className="text-base font-extrabold tracking-tight">
+                  {tx ? "Editar movimento" : "Novo movimento"}
+                </DrawerTitle>
+                <DrawerDescription className="mt-0.5 text-xs text-muted-foreground">
+                  Escolha se é despesa ou receita e preencha os dados.
+                </DrawerDescription>
+              </div>
+
+              <div className="melfy-segmented" role="tablist" aria-label="Tipo de movimento">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={type === "expense"}
+                  data-active={type === "expense" ? "true" : undefined}
+                  onClick={() => switchType("expense")}
+                  className="melfy-segmented-btn inline-flex cursor-pointer items-center gap-1.5 !min-h-8 !px-3 !text-xs"
+                >
+                  <ArrowDownLeft className="size-3.5" />
+                  Despesa
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={type === "income"}
+                  data-active={type === "income" ? "true" : undefined}
+                  onClick={() => switchType("income")}
+                  className="melfy-segmented-btn inline-flex cursor-pointer items-center gap-1.5 !min-h-8 !px-3 !text-xs"
+                >
+                  <ArrowUpRight className="size-3.5" />
+                  Receita
+                </button>
+              </div>
+            </div>
+          </DrawerHeader>
+
+          <form onSubmit={submit} className="space-y-3 overflow-y-auto pt-1">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="tx-amount" className="text-xs font-semibold">
+                  Valor (MT)
+                </Label>
+                <input
+                  id="tx-amount"
+                  inputMode="decimal"
+                  autoFocus
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0,00"
+                  className="melfy-input melfy-amount text-lg font-extrabold"
+                />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="tx-date" className="text-xs font-semibold">
+                  Data
+                </Label>
+                <input
+                  id="tx-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="melfy-input"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="tx-description" className="text-xs font-semibold">
+                Descrição
+              </Label>
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-lg"
+                  aria-hidden
+                >
+                  {emojiFor(description, catLabel, type)}
+                </span>
+                <input
+                  id="tx-description"
+                  value={description}
+                  maxLength={120}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder={type === "expense" ? "Ex.: Supermercado, chapa…" : "Ex.: Salário…"}
+                  className="melfy-input min-w-0"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="tx-category" className="text-xs font-semibold">
+                    Categoria
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewCategoryName("");
+                      setCategoryDialogOpen(true);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    <Plus className="size-3" /> Nova
+                  </button>
+                </div>
+                <select
+                  id="tx-category"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="melfy-select"
+                >
+                  <option value={NONE}>Sem categoria</option>
+                  {options.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="tx-account" className="text-xs font-semibold">
+                  Conta / carteira
+                </Label>
+                <select
+                  id="tx-account"
+                  value={accountId}
+                  onChange={(e) => setAccountId(e.target.value)}
+                  className="melfy-select"
+                >
+                  <option value={NONE}>
+                    {accounts.length === 0 ? "Sem conta criada" : "Não indicar"}
+                  </option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {ACCOUNT_TYPES[a.type]?.emoji ?? "👛"} {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowExtras((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <ChevronDown
+                className={`size-3.5 transition-transform ${showExtras ? "rotate-180" : ""}`}
+              />
+              {showExtras ? "Ocultar comprovativo e nota" : "Comprovativo ou nota (opcional)"}
+            </button>
+
+            {showExtras && (
+              <div className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] p-3">
+                <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
+                <div className="space-y-1">
+                  <Label htmlFor="tx-notes" className="text-xs font-semibold">
+                    Observação
+                  </Label>
+                  <Textarea
+                    id="tx-notes"
+                    className="min-h-10 resize-none border-[var(--border-hairline)] bg-background/40"
+                    value={notes}
+                    maxLength={500}
+                    rows={2}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Detalhes adicionais…"
+                  />
+                </div>
+              </div>
+            )}
+
+            <DrawerFooter className="flex-row gap-2 px-0 pb-0 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="flex-1 rounded-full"
+              >
+                Cancelar
               </Button>
+              <Button
+                type="submit"
+                disabled={save.isPending || uploading}
+                className="flex-1 rounded-full font-bold"
+                style={{
+                  background: "var(--grass-gradient)",
+                  color: "#04220f",
+                }}
+              >
+                {uploading
+                  ? "A guardar…"
+                  : type === "expense"
+                    ? "Guardar despesa"
+                    : "Guardar receita"}
+              </Button>
+            </DrawerFooter>
+          </form>
+        </DrawerContent>
+      </Drawer>
+
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              Nova categoria de {type === "expense" ? "despesa" : "receita"}
+            </DialogTitle>
+            <DialogDescription>
+              A categoria ficará disponível nesta movimentação e na página Categorias.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const name = newCategoryName.trim();
+              if (!name) return;
+              if (
+                categories.some(
+                  (category) =>
+                    category.kind === type &&
+                    category.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
+                )
+              ) {
+                toast.error("Já existe uma categoria com esse nome.");
+                return;
+              }
+              try {
+                const createdCategoryId = await saveCategory.mutateAsync({ name, kind: type });
+                setCategoryId(createdCategoryId);
+                toast.success("Categoria criada e selecionada.");
+                setCategoryDialogOpen(false);
+              } catch (err) {
+                toast.error(
+                  err instanceof Error ? err.message : "Não foi possível criar a categoria.",
+                );
+              }
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-category-name">Nome da categoria</Label>
+              <Input
+                id="quick-category-name"
+                autoFocus
+                maxLength={60}
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder={type === "expense" ? "Ex.: Saúde" : "Ex.: Comissão"}
+              />
             </div>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Escolher categoria" />
-              </SelectTrigger>
-              <SelectContent className="!border-gray-200 !bg-white !text-gray-900">
-                <SelectItem value={NONE}>Sem categoria</SelectItem>
-                {options.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="col-span-2 min-w-0 space-y-1">
-            <Label htmlFor="description">Descrição</Label>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-lg" aria-hidden>
-                {emojiFor(description, catLabel, type)}
-              </span>
-              <Input id="description" className="h-11 min-w-0" value={description} maxLength={120} onChange={(e) => setDescription(e.target.value)} placeholder={type === "expense" ? "Ex.: Hambúrguer" : "Ex.: Salário"} />
-            </div>
-          </div>
-          <div className="col-span-2"><AccountSelect value={accountId} onChange={setAccountId} /></div>
-          <div className="col-span-2 min-w-0 space-y-1"><PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} /></div>
-          <div className="col-span-2 min-w-0 space-y-1">
-            <Label htmlFor="notes">Observação</Label>
-            <Textarea id="notes" className="min-h-9 resize-none" value={notes} maxLength={500} rows={1} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-          <DialogFooter className="col-span-2 flex-row gap-2 [&>button]:flex-1">
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={save.isPending || uploading}>
-              {uploading ? "A enviar…" : "Guardar"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-    <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Nova categoria de {type === "expense" ? "despesa" : "receita"}</DialogTitle>
-          <DialogDescription>
-            A categoria ficará disponível nesta movimentação e na página Categorias.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const name = newCategoryName.trim();
-            if (!name) return;
-            if (categories.some((category) => category.kind === type && category.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
-              toast.error("Já existe uma categoria com esse nome.");
-              return;
-            }
-            try {
-              const createdCategoryId = await saveCategory.mutateAsync({ name, kind: type });
-              setCategoryId(createdCategoryId);
-              toast.success("Categoria criada e selecionada.");
-              setCategoryDialogOpen(false);
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Não foi possível criar a categoria.");
-            }
-          }}
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="quick-category-name">Nome da categoria</Label>
-            <Input id="quick-category-name" autoFocus maxLength={60} value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} placeholder={type === "expense" ? "Ex.: Saúde" : "Ex.: Comissão"} />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setCategoryDialogOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={!newCategoryName.trim() || saveCategory.isPending}>
-              {saveCategory.isPending ? "A guardar…" : "Guardar categoria"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setCategoryDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={!newCategoryName.trim() || saveCategory.isPending}>
+                {saveCategory.isPending ? "A guardar…" : "Guardar categoria"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
-function AccountSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { data: accounts = [] } = useAccounts();
-  if (accounts.length === 0) return null;
-  return (
-    <div className="space-y-1.5">
-      <Label>Conta / carteira</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
-          <SelectValue placeholder="Escolher conta" />
-        </SelectTrigger>
-        <SelectContent className="!border-gray-200 !bg-white !text-gray-900">
-          <SelectItem value={NONE}>Não indicar</SelectItem>
-          {accounts.map((a) => (
-            <SelectItem key={a.id} value={a.id}>
-              {ACCOUNT_TYPES[a.type]?.emoji ?? "👛"} {a.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function PhotoPicker({ file, onFile, existing }: { file: File | null; onFile: (f: File | null) => void; existing?: string | null | undefined }) {
+function PhotoPicker({
+  file,
+  onFile,
+  existing,
+}: {
+  file: File | null;
+  onFile: (f: File | null) => void;
+  existing?: string | null | undefined;
+}) {
   const { can } = usePlan();
   if (!can("photos")) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-        <span>🔒 Fotos de comprovativos: actualize para o plano Avançado.</span>
-        <UpgradeButton size="sm" variant="outline">Upgrade</UpgradeButton>
+        <span>Fotos de comprovativos: actualize para o plano Avançado.</span>
+        <UpgradeButton size="sm" variant="outline">
+          Upgrade
+        </UpgradeButton>
       </div>
     );
   }
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="photo" className="flex items-center gap-2">
+      <Label htmlFor="photo" className="flex items-center gap-2 text-xs font-semibold">
         <Camera className="size-4" /> Foto do comprovativo ou da compra
       </Label>
-      <Input id="photo" type="file" accept="image/*" capture="environment" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
-      {!file && existing && <p className="text-xs text-muted-foreground">Já tem uma foto anexada. Escolha outra para substituir.</p>}
+      <Input
+        id="photo"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+      />
+      {!file && existing && (
+        <p className="text-xs text-muted-foreground">
+          Já tem uma foto anexada. Escolha outra para substituir.
+        </p>
+      )}
     </div>
   );
 }

@@ -128,7 +128,6 @@ function Shell({ children }: { children: ReactNode }) {
         )}
       </main>
       <MobileNav />
-      <QuickAdd floating />
     </div>
   );
 }
@@ -209,31 +208,43 @@ function NavList({ collapsed, mobile = false, onNavigate }: { collapsed: boolean
 
 function MobileNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { openTransaction } = useMovements();
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
-  const items = [
-    { to: "/movimentacoes", label: "Movimentos", icon: ArrowLeftRight, position: "start" },
-    { to: "/inicio", label: "Início", icon: House, position: "center" },
-    { to: "/contas", label: "Contas", icon: Landmark, position: "end" },
-  ] as const;
+
+  const homeActive = pathname.startsWith("/inicio");
+  const accountsActive = pathname.startsWith("/contas");
+
   return (
     <nav aria-label="Navegação principal" className="melfy-dynamic-island">
-      {items.map((item) => {
-        const active = pathname.startsWith(item.to);
-        return (
-          <Link
-            key={item.to}
-            to={item.to}
-            aria-current={active ? "page" : undefined}
-            data-active={active ? "true" : undefined}
-            className={item.position === "center" ? "melfy-island-center-btn" : "melfy-island-tab"}
-          >
-            <item.icon className={cn(item.position === "center" ? "size-6" : "size-[18px]")} />
-            {item.position !== "center" && <span>{item.label}</span>}
-            {item.position === "center" && <span className="sr-only">Início</span>}
-          </Link>
-        );
-      })}
+      <Link
+        to="/inicio"
+        aria-current={homeActive ? "page" : undefined}
+        data-active={homeActive ? "true" : undefined}
+        className="melfy-island-tab"
+      >
+        <House className="size-[18px]" />
+        <span>Início</span>
+      </Link>
+      <button
+        type="button"
+        aria-label="Nova movimentação"
+        title="Nova movimentação"
+        onClick={() => openTransaction("expense")}
+        className="melfy-island-center-btn cursor-pointer"
+      >
+        <Plus className="size-6" />
+        <span className="sr-only">Adicionar movimentação</span>
+      </button>
+      <Link
+        to="/contas"
+        aria-current={accountsActive ? "page" : undefined}
+        data-active={accountsActive ? "true" : undefined}
+        className="melfy-island-tab"
+      >
+        <Landmark className="size-[18px]" />
+        <span>Contas</span>
+      </Link>
     </nav>
   );
 }
