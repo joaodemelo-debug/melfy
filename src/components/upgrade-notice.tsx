@@ -45,9 +45,9 @@ export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = 
   );
 }
 
-export function UpgradeButton({ children = "Fazer upgrade", ...rest }: { children?: ReactNode; size?: "sm" | "default"; className?: string; variant?: "default" | "outline" }) {
+export function UpgradeButton({ children = "Fazer upgrade", annual = false, ...rest }: { children?: ReactNode; annual?: boolean; size?: "sm" | "default"; className?: string; variant?: "default" | "outline" }) {
   const [open, setOpen] = useState(false);
-  return <><Button {...rest} onClick={() => setOpen(true)}>{children}</Button><PaymentDialog open={open} onOpenChange={setOpen} /></>;
+  return <><Button {...rest} onClick={() => setOpen(true)}>{children}</Button><PaymentDialog open={open} onOpenChange={setOpen} annual={annual} /></>;
 }
 
 export function UpgradeNotice({ what }: { plan?: string; what: string }) {
