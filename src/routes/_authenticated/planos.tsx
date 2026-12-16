@@ -31,6 +31,5 @@ function PlansPage() {
       {!advanced && !current && <p className="mt-5 text-sm text-muted-foreground">Plano gratuito incluído na criação da conta.</p>}
     </section>; })}</div>
     <p className="mt-6 text-sm text-muted-foreground">A EscalePay processa o pagamento. O Melfy controla a subscrição e só concede acesso Avançado depois de validar a confirmação do pagamento.</p>
-    {plan === "pessoal" && <div className="mt-4"><UpgradeButton className="w-full">Ver opções de pagamento</UpgradeButton></div>}
   </div>;
 }
