@@ -168,6 +168,37 @@ export type Database = {
         }
         Relationships: []
       }
+      escalepay_webhook_events: {
+        Row: {
+          event_type: string | null
+          id: string
+          payload: NonNullable<Json>
+          processing_note: string | null
+          processing_status: string
+          provider_event_id: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_type?: string | null
+          id?: string
+          payload: NonNullable<Json>
+          processing_note?: string | null
+          processing_status?: string
+          provider_event_id?: string | null
+          received_at?: string
+        }
+        Update: {
+          event_type?: string | null
+          id?: string
+          payload?: NonNullable<Json>
+          processing_note?: string | null
+          processing_status?: string
+          provider_event_id?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
       household_bills: {
         Row: {
           active: boolean
