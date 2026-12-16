@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowDown,
@@ -10,6 +10,7 @@ import {
   Landmark,
   Maximize2,
   ReceiptText,
+  RotateCcw,
   Target,
 } from "lucide-react";
 import {
@@ -72,6 +73,7 @@ function splitBalance(value: number, hidden: boolean): { main: string; cents: st
 type DeckItem = {
   id: string;
   name: string;
+  shortName: string;
   subtitle: string;
   balance: number;
   background: string;
@@ -81,12 +83,31 @@ type DeckItem = {
   account: Account | null;
 };
 
+function shortCardName(name: string, isMelfy: boolean): string {
+  if (isMelfy) return "Melfy";
+  const trimmed = name.trim();
+  return trimmed.length > 14 ? `${trimmed.slice(0, 13)}…` : trimmed;
+}
+
+const SWIPE_DISMISS_PX = 60;
+
 function Dashboard() {
   const [activityDays, setActivityDays] = useState("7");
-  const [selectedAccount, setSelectedAccount] = useState<string>("all");
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [frontOrder, setFrontOrder] = useState<string[]>([]);
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const swipeStart = useRef<number | null>(null);
+  const [exitingDir, setExitingDir] = useState<-1 | 1 | null>(null);
+  const swipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const dismissTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (dismissTimer.current !== null) {
+        window.clearTimeout(dismissTimer.current);
+      }
+    };
+  }, []);
 
   const period = useMemo(() => monthPeriod(0), []);
   const hidden = usePrivacy();
@@ -104,6 +125,64 @@ function Dashboard() {
     [accounts, transactions, payments],
   );
   const totalAccounts = accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0);
+
+  const deckItems: DeckItem[] = useMemo(
+    () => [
+      {
+        id: "all",
+        name: "Cartão Melfy",
+        shortName: "Melfy",
+        subtitle: `Saldo Consolidado · ${accounts.length} conta${accounts.length === 1 ? "" : "s"}`,
+        balance: totalAccounts,
+        background: "var(--grass-gradient)",
+        glow: "rgba(34, 197, 94, 0.55)",
+        textColor: "#04220f",
+        isMelfy: true,
+        account: null,
+      },
+      ...accounts.map((account) => ({
+        id: account.id,
+        name: account.name,
+        shortName: shortCardName(account.name, false),
+        subtitle: account.is_savings ? "Poupança" : account.type,
+        balance: balances.get(account.id) ?? 0,
+        background: `linear-gradient(135deg, ${account.account_color || "#166534"} 0%, #09130c 115%)`,
+        glow: account.account_color || "rgba(34, 197, 94, 0.45)",
+        textColor: "#f3fbf5",
+        isMelfy: false,
+        account,
+      })),
+    ],
+    [accounts, balances, totalAccounts],
+  );
+
+  const visibleCards = useMemo(() => {
+    const hiddenSet = new Set(hiddenIds);
+    const remaining = deckItems.filter((item) => !hiddenSet.has(item.id));
+    if (remaining.length === 0) return deckItems;
+    if (frontOrder.length === 0) return remaining;
+
+    const byId = new Map(remaining.map((item) => [item.id, item]));
+    const prioritized: DeckItem[] = [];
+    for (const id of frontOrder) {
+      const card = byId.get(id);
+      if (card) {
+        prioritized.push(card);
+        byId.delete(id);
+      }
+    }
+    return [...prioritized, ...byId.values()];
+  }, [deckItems, hiddenIds, frontOrder]);
+
+  const hiddenCards = useMemo(() => {
+    const byId = new Map(deckItems.map((item) => [item.id, item]));
+    return hiddenIds.map((id) => byId.get(id)).filter((item): item is DeckItem => Boolean(item));
+  }, [deckItems, hiddenIds]);
+
+  const activeCard = visibleCards[0] ?? deckItems[0]!;
+  const behindCards = visibleCards.slice(1, 4);
+  const selectedAccount = activeCard.id;
+
   const selectedTransactions = useMemo(
     () => filterTransactionsForAccount(confirmed, selectedAccount),
     [confirmed, selectedAccount],
@@ -130,66 +209,88 @@ function Dashboard() {
       .slice(0, 8);
   }, [selectedTransactions, activityDays]);
 
-  const deckItems: DeckItem[] = useMemo(
-    () => [
-      {
-        id: "all",
-        name: "Melfy · Saldo consolidado",
-        subtitle: `${accounts.length} conta${accounts.length === 1 ? "" : "s"} ligada${accounts.length === 1 ? "" : "s"}`,
-        balance: totalAccounts,
-        background: "var(--grass-gradient)",
-        glow: "rgba(34, 197, 94, 0.55)",
-        textColor: "#04220f",
-        isMelfy: true,
-        account: null,
-      },
-      ...accounts.map((account) => ({
-        id: account.id,
-        name: account.name,
-        subtitle: account.is_savings ? "Poupança" : account.type,
-        balance: balances.get(account.id) ?? 0,
-        background: `linear-gradient(135deg, ${account.account_color || "#166534"} 0%, #09130c 115%)`,
-        glow: account.account_color || "rgba(34, 197, 94, 0.45)",
-        textColor: "#f3fbf5",
-        isMelfy: false,
-        account,
-      })),
-    ],
-    [accounts, balances, totalAccounts],
-  );
+  function dismissFrontCard(direction: -1 | 1) {
+    if (visibleCards.length <= 1 || exitingDir !== null) return;
+    const cardToHide = activeCard.id;
+    setExitingDir(direction);
+    setIsDragging(false);
 
-  const activeIndex = Math.max(
-    0,
-    deckItems.findIndex((item) => item.id === selectedAccount),
-  );
-  const activeCard = deckItems[activeIndex] ?? deckItems[0]!;
-  const orderedBehind = deckItems.slice(activeIndex + 1).concat(deckItems.slice(0, activeIndex));
-
-  function moveAccount(direction: -1 | 1) {
-    if (deckItems.length <= 1) return;
-    const nextIndex = (activeIndex + direction + deckItems.length) % deckItems.length;
-    const next = deckItems[nextIndex];
-    if (next) setSelectedAccount(next.id);
+    dismissTimer.current = window.setTimeout(() => {
+      setHiddenIds((prev) => (prev.includes(cardToHide) ? prev : [...prev, cardToHide]));
+      setFrontOrder((prev) => prev.filter((id) => id !== cardToHide));
+      setExitingDir(null);
+      setDragX(0);
+      dismissTimer.current = null;
+    }, 170);
   }
 
-  function handlePointerDown(clientX: number) {
-    swipeStart.current = clientX;
+  function restoreCardToTop(id: string) {
+    if (dismissTimer.current !== null) {
+      window.clearTimeout(dismissTimer.current);
+      dismissTimer.current = null;
+    }
+    setExitingDir(null);
+    setDragX(0);
+    setHiddenIds((prev) => prev.filter((item) => item !== id));
+    setFrontOrder((prev) => [id, ...prev.filter((item) => item !== id)]);
+  }
+
+  function restoreAllCards() {
+    if (dismissTimer.current !== null) {
+      window.clearTimeout(dismissTimer.current);
+      dismissTimer.current = null;
+    }
+    setExitingDir(null);
+    setDragX(0);
+    setHiddenIds([]);
+    setFrontOrder([]);
+  }
+
+  function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (exitingDir !== null) return;
+    swipeStart.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     setIsDragging(true);
+    setDragX(0);
+    if (e.pointerType === "mouse") {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore capture errors on unsupported targets
+      }
+    }
+  }
+
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (!swipeStart.current || exitingDir !== null) return;
+    const delta = e.clientX - swipeStart.current.x;
+    const canDismiss = visibleCards.length > 1;
+    const nextX = canDismiss
+      ? Math.max(-220, Math.min(220, delta))
+      : Math.max(-55, Math.min(55, delta * 0.35));
+    setDragX(nextX);
+  }
+
+  function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
+    if (!swipeStart.current) return;
+    const delta = e.clientX - swipeStart.current.x;
+    if (e.currentTarget.hasPointerCapture?.(swipeStart.current.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(swipeStart.current.pointerId);
+      } catch {
+        // ignore release errors
+      }
+    }
+    swipeStart.current = null;
+
+    if (visibleCards.length > 1 && Math.abs(delta) > SWIPE_DISMISS_PX) {
+      dismissFrontCard(delta < 0 ? -1 : 1);
+      return;
+    }
+    setIsDragging(false);
     setDragX(0);
   }
 
-  function handlePointerMove(clientX: number) {
-    if (swipeStart.current === null) return;
-    const delta = clientX - swipeStart.current;
-    setDragX(Math.max(-140, Math.min(140, delta)));
-  }
-
-  function handlePointerEnd(clientX: number) {
-    if (swipeStart.current === null) return;
-    const delta = clientX - swipeStart.current;
-    if (Math.abs(delta) >= 44) {
-      moveAccount(delta < 0 ? 1 : -1);
-    }
+  function handlePointerCancel() {
     swipeStart.current = null;
     setIsDragging(false);
     setDragX(0);
@@ -226,20 +327,19 @@ function Dashboard() {
         <div className="melfy-deck-wrapper">
           <div
             className="melfy-deck-stage"
-            onPointerDown={(e) => handlePointerDown(e.clientX)}
-            onPointerMove={(e) => handlePointerMove(e.clientX)}
-            onPointerUp={(e) => handlePointerEnd(e.clientX)}
-            onPointerCancel={() => {
-              swipeStart.current = null;
-              setIsDragging(false);
-              setDragX(0);
-            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
           >
-            {orderedBehind
-              .slice(0, 2)
+            {behindCards
+              .slice()
               .reverse()
               .map((card, idx, arr) => {
                 const depth = arr.length - idx;
+                const dragProgress = Math.min(1, Math.abs(dragX) / SWIPE_DISMISS_PX);
+                const lift = exitingDir !== null ? 1 : dragProgress;
+                const effectiveDepth = Math.max(0, depth - lift * 0.55);
                 return (
                   <div
                     key={card.id}
@@ -250,26 +350,43 @@ function Dashboard() {
                         background: card.background,
                         color: card.textColor,
                         "--card-glow": card.glow,
-                        transform: `translateY(${depth * 6}px) scale(${1 - depth * 0.035})`,
-                        opacity: 0.72 - depth * 0.14,
+                        transform: `translateY(${effectiveDepth * 8}px) scale(${1 - effectiveDepth * 0.04})`,
+                        opacity: Math.max(0.35, 0.88 - effectiveDepth * 0.16),
                         zIndex: 10 - depth,
+                        transition: isDragging
+                          ? "none"
+                          : "transform 240ms var(--ease-spring), opacity 220ms ease",
                       } as CSSProperties
                     }
-                  />
+                  >
+                    <div className="relative flex items-start justify-between gap-3 opacity-80">
+                      <p className="truncate text-xs font-bold uppercase tracking-[0.12em]">
+                        {card.name}
+                      </p>
+                      <span className="melfy-amount shrink-0 text-xs font-bold">
+                        {fmtMoney(card.balance, hidden)}
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
 
             <div
+              key={activeCard.id}
               className="melfy-deck-card"
               style={
                 {
                   background: activeCard.background,
                   color: activeCard.textColor,
                   "--card-glow": activeCard.glow,
-                  transform: `translateX(${dragX}px) rotate(${dragX * 0.04}deg)`,
+                  transform:
+                    exitingDir !== null
+                      ? `translateX(${exitingDir * 280}px) rotate(${exitingDir * 11}deg)`
+                      : `translateX(${dragX}px) rotate(${dragX * 0.045}deg)`,
+                  opacity: exitingDir !== null ? 0 : 1,
                   transition: isDragging
                     ? "none"
-                    : "transform 280ms var(--ease-spring), opacity 220ms ease",
+                    : "transform 260ms var(--ease-spring), opacity 180ms ease",
                   zIndex: 20,
                 } as CSSProperties
               }
@@ -314,25 +431,25 @@ function Dashboard() {
 
               {activeCard.isMelfy ? (
                 <div className="relative grid grid-cols-2 gap-3 border-t border-black/15 pt-2.5 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-black/15">
                       <ArrowUp className="size-3.5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold opacity-75">Receitas</p>
+                      <p className="text-[10px] font-semibold opacity-75">Entradas (+)</p>
                       <p className="melfy-amount truncate font-extrabold">
-                        {fmtMoney(income, hidden)}
+                        +{fmtMoney(income, hidden)}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-black/15">
                       <ArrowDown className="size-3.5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold opacity-75">Despesas</p>
+                      <p className="text-[10px] font-semibold opacity-75">Despesas (-)</p>
                       <p className="melfy-amount truncate font-extrabold">
-                        {fmtMoney(expense, hidden)}
+                        -{fmtMoney(expense, hidden)}
                       </p>
                     </div>
                   </div>
@@ -342,26 +459,28 @@ function Dashboard() {
                   <span className="tracking-[0.18em] opacity-75">
                     •••• •••• {activeCard.account?.account_number?.slice(-4) ?? "MELFY"}
                   </span>
-                  <span className="font-semibold opacity-85">Conta selecionada</span>
+                  <span className="font-semibold opacity-85">
+                    {visibleCards.length > 1 ? "Arraste para ocultar" : "Último cartão"}
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
-          {orderedBehind.length > 0 && (
-            <div className="melfy-deck-peek-rail" aria-label="Outras contas">
-              {orderedBehind.slice(0, 3).map((card) => (
+          {hiddenCards.length > 0 && (
+            <div className="melfy-deck-peek-rail" aria-label="Cartões ocultos na lateral">
+              {hiddenCards.map((card) => (
                 <button
                   key={card.id}
                   type="button"
-                  onClick={() => setSelectedAccount(card.id)}
-                  title={card.name}
-                  aria-label={`Selecionar ${card.name}`}
+                  onClick={() => restoreCardToTop(card.id)}
+                  title={`Trazer ${card.name} para o topo`}
+                  aria-label={`Restaurar ${card.name} (${fmtMoney(card.balance, hidden)}) para o topo`}
                   className="melfy-deck-peek-tab"
                   style={{ background: card.background, color: card.textColor }}
                 >
                   <span className="melfy-deck-peek-label">
-                    {card.isMelfy ? "Melfy" : card.name}
+                    {card.shortName} · {fmtMoney(card.balance, hidden)}
                   </span>
                 </button>
               ))}
@@ -369,36 +488,53 @@ function Dashboard() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1.5" aria-label="Selecionar cartão">
-            {deckItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelectedAccount(item.id)}
-                aria-label={`Mostrar movimentos: ${item.name}`}
-                aria-pressed={selectedAccount === item.id}
-                className={cn(
-                  "h-2 rounded-full transition-all",
-                  selectedAccount === item.id ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30",
-                )}
-              />
-            ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5" aria-label="Cartões na pilha">
+              {visibleCards.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() =>
+                    setFrontOrder((prev) => [item.id, ...prev.filter((id) => id !== item.id)])
+                  }
+                  aria-label={`Colocar ${item.name} no topo`}
+                  aria-pressed={index === 0}
+                  className={cn(
+                    "h-2 rounded-full transition-all",
+                    index === 0 ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30",
+                  )}
+                />
+              ))}
+            </div>
+
+            {hiddenCards.length > 0 && (
+              <button type="button" onClick={restoreAllCards} className="melfy-deck-restore-btn">
+                <RotateCcw className="size-3.5" />
+                <span>{hiddenIds.includes("all") ? "Ver Melfy" : "Restaurar"}</span>
+              </button>
+            )}
           </div>
+
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              aria-label="Conta anterior"
-              onClick={() => moveAccount(-1)}
-              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)]"
+              aria-label="Restaurar último cartão oculto"
+              disabled={hiddenCards.length === 0}
+              onClick={() => {
+                const last = hiddenCards[hiddenCards.length - 1];
+                if (last) restoreCardToTop(last.id);
+              }}
+              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:opacity-40"
             >
               <ChevronLeft className="size-4" />
             </button>
             <button
               type="button"
-              aria-label="Próxima conta"
-              onClick={() => moveAccount(1)}
-              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)]"
+              aria-label="Ocultar cartão atual"
+              disabled={visibleCards.length <= 1}
+              onClick={() => dismissFrontCard(-1)}
+              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:opacity-40"
             >
               <ChevronRight className="size-4" />
             </button>

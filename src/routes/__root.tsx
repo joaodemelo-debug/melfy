@@ -87,7 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Melfy — Gestão de Finanças Pessoais" },
       { name: "description", content: "Controle de receitas e despesas em meticais." },
       { property: "og:title", content: "Melfy — Gestão de Finanças Pessoais" },
-      { property: "og:description", content: "Controle de receitas, despesas e empréstimos em meticais." },
+      {
+        property: "og:description",
+        content: "Controle de receitas, despesas e empréstimos em meticais.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -111,12 +114,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt">
+    <html lang="pt" data-theme="dark" className="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         {children}
         <Scripts />
       </body>
