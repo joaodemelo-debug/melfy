@@ -15,19 +15,20 @@ export const MOZAMBIQUE_INSTITUTIONS = [
   { id: "other", name: "Outra instituição", provider: "Personalizada", color: "#68756a", ink: "#ffffff", mark: "+", kind: "other" },
 ] as const;
 
+// Brand SVGs sourced from the Mozambique logo directory. mKesh keeps its bundled mark.
+// Cash and custom institutions intentionally use the text fallback.
 const LOGO_FILES: Record<string, string> = {
-  mpesa: "mpesa",
-  emola: "emola",
-  mkesh: "mkesh",
-  bim: "millennium-bim",
-  bci: "bci",
-  standard: "standard-bank",
-  nedbank: "nedbank",
-  absa: "absa",
-  moza: "moza-banco",
-  fnb: "fnb",
-  access: "access-bank",
-  cash: "dinheiro-carteira",
+  mpesa: "https://logos.wei.co.mz/library/mpesa.svg",
+  emola: "https://logos.wei.co.mz/library/emola.svg",
+  mkesh: "/banks/mkesh.svg",
+  bim: "https://logos.wei.co.mz/library/millenniumbim.svg",
+  bci: "https://logos.wei.co.mz/library/bci.svg",
+  standard: "https://logos.wei.co.mz/library/standard.svg",
+  nedbank: "https://logos.wei.co.mz/library/nedbank.svg",
+  absa: "https://logos.wei.co.mz/library/absa.svg",
+  moza: "https://logos.wei.co.mz/library/moza.svg",
+  fnb: "https://logos.wei.co.mz/library/fnb.svg",
+  access: "https://logos.wei.co.mz/library/acess-bank.svg",
 };
 
 export function findInstitution(id: string | null | undefined) {
@@ -45,7 +46,7 @@ export function InstitutionMark({ institution, size = "md" }: { institution: str
       className={"inline-flex shrink-0 items-center justify-center overflow-hidden " + dimensions}
       style={{ backgroundColor: item.color }}
     >
-      {logo ? <img src={"/banks/" + logo + ".svg"} alt={item.name} className="size-full object-cover" /> : <span className="font-extrabold" style={{ color: item.ink }}>{item.mark}</span>}
+      {logo ? <img src={logo} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="size-full bg-white object-contain p-1.5" /> : <span className="font-extrabold" style={{ color: item.ink }}>{item.mark}</span>}
     </span>
   );
 }
