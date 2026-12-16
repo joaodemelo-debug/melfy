@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Check,
@@ -96,6 +96,12 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
 };
 
 export function SettingsIndexPage() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // The detail route is a child of /configuracoes. Render its Outlet instead of
+  // keeping the settings index mounted above every detail page.
+  if (pathname !== "/configuracoes") return <Outlet />;
+
   return (
     <div className="space-y-5">
       <PageHeader title="Definições" subtitle="Escolha uma área para gerir." />
