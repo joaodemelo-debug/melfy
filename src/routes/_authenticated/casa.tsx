@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
-import { UpgradeNotice } from "@/components/upgrade-notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useCategories, useDeleteRow, useHouseholdBills, usePlan, useSaveBill, useSaveTransaction, type HouseholdBill } from "@/lib/data";
 import { money, num, todayISO } from "@/lib/format";
 import { monthStartISO } from "@/lib/period";
+import { FIXED_BILL_LIMIT } from "@/lib/plans";
 
 export const Route = createFileRoute("/_authenticated/casa")({
   staticData: { sitemap: false },
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/casa")({
 });
 
 function HousePage() {
-  const { can, isLoading } = usePlan();
+  const { plan, isLoading } = usePlan();
   const { data: bills = [] } = useHouseholdBills();
   const { data: categories = [] } = useCategories();
   const saveBill = useSaveBill();
@@ -38,7 +38,7 @@ function HousePage() {
   const day = new Date().getDate();
 
   if (isLoading) return null;
-  if (!can("household")) return (<><PageHeader title="Casa" /><UpgradeNotice plan="avancado" what="Gestão das contas fixas da casa" /></>);
+
 
   const activeBills = bills.filter((b) => b.active !== false);
   const total = activeBills.reduce((s, b) => s + num(b.amount), 0);
@@ -57,9 +57,9 @@ function HousePage() {
   return (
     <div>
       <PageHeader
-        title="Casa 🏠"
+        title="Despesas fixas 🏠"
         subtitle={`Pago este mês: ${money(paid)} de ${money(total)}`}
-        action={<Button className="gap-2" onClick={() => setEdit({ open: true })}><Plus className="size-4" /> Conta fixa</Button>}
+        action={<Button className="gap-2" onClick={() => { if (plan === "pessoal" && bills.filter((b) => b.active !== false).length >= FIXED_BILL_LIMIT.pessoal) { toast.info("O plano Free permite até 3 despesas fixas."); return; } setEdit({ open: true }); }}><Plus className="size-4" /> Conta fixa</Button>}
       />
       {bills.length === 0 && (
         <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
