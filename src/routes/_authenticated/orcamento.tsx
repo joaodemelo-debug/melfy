@@ -85,7 +85,6 @@ function BudgetPage() {
         <StatCard label="Disponível" value={Math.max(limitTotal - spent, 0)} tone="accent" />
       </div>
 
-      {can("budget_categories") ? (
       <div className="mt-6 rounded-xl border bg-card p-4 sm:p-5">
         <p className="mb-3 text-sm font-semibold">Limite mensal geral</p>
         <div className="flex flex-wrap items-end gap-3">
@@ -111,6 +110,7 @@ function BudgetPage() {
         </div>
       </div>
 
+      {can("budget_categories") ? (
       <div className="mt-6 rounded-xl border bg-card p-4 sm:p-5">
         <p className="mb-3 text-sm font-semibold">Limites por categoria</p>
 
