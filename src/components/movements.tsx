@@ -283,7 +283,7 @@ function PhotoPicker({ file, onFile, existing }: { file: File | null; onFile: (f
   if (!can("photos")) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-        <span>🔒 Fotos de comprovativos: actualize para o plano Pessoal Avançado.</span>
+        <span>🔒 Fotos de comprovativos: actualize para o plano Avançado.</span>
         <UpgradeButton size="sm" variant="outline">Upgrade</UpgradeButton>
       </div>
     );
