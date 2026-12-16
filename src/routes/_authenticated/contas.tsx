@@ -76,7 +76,7 @@ function AccountsPage() {
             )}
             <Button
               className="gap-2"
-              onClick={() => (atLimit ? toast.info("O plano Pessoal permite 1 conta. Veja os planos para mais.") : setEdit({ open: true }))}
+              onClick={() => (atLimit ? toast.info("O plano Free permite até 2 contas. Veja os planos para mais.") : setEdit({ open: true }))}
             >
               <Plus className="size-4" /> Nova conta
             </Button>
@@ -86,7 +86,7 @@ function AccountsPage() {
 
       {atLimit && !can("multi_accounts") && (
         <p className="mb-4 rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-          🔒 Tem M-Pesa, e-Mola e banco? O plano Pessoal Avançado permite contas ilimitadas e transferências.{" "}<UpgradeButton size="sm" variant="outline" className="ml-2">Fazer upgrade</UpgradeButton>
+          🔒 Precisa de mais de 2 contas? O plano Avançado permite contas ilimitadas e transferências.{" "}<UpgradeButton size="sm" variant="outline" className="ml-2">Fazer upgrade</UpgradeButton>
         </p>
       )}
 
