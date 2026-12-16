@@ -22,10 +22,12 @@ import {
   useSaveBudget,
   useSaveBudgetCategory,
   useTransactions,
+  usePlan,
 } from "@/lib/data";
 import { money, monthLabel, num } from "@/lib/format";
 import { monthStartISO } from "@/lib/period";
 import { cn } from "@/lib/utils";
+import { UpgradeNotice } from "@/components/upgrade-notice";
 
 export const Route = createFileRoute("/_authenticated/orcamento")({
   staticData: { sitemap: false },
@@ -42,6 +44,7 @@ export const Route = createFileRoute("/_authenticated/orcamento")({
 
 function BudgetPage() {
   const month = monthStartISO();
+  const { can } = usePlan();
   const { data: budgets = [] } = useBudgets();
   const { data: budgetCategories = [] } = useBudgetCategories();
   const { data: categories = [] } = useCategories();
