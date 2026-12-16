@@ -43,10 +43,10 @@ export function InstitutionMark({ institution, size = "md" }: { institution: str
     <span
       title={item.name}
       aria-label={item.name}
-      className={"inline-flex shrink-0 items-center justify-center overflow-hidden " + dimensions}
+      className={"inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden " + dimensions}
       style={{ backgroundColor: item.color }}
     >
-      {logo ? <img src={logo} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="size-full bg-white object-contain p-1.5" /> : <span className="font-extrabold" style={{ color: item.ink }}>{item.mark}</span>}
+      {logo ? <img src={logo} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="block h-full w-full min-h-0 min-w-0 bg-white object-contain p-1.5" /> : item.kind === "cash" ? <span className="max-w-full truncate px-1 text-[10px] font-black tracking-[-0.06em]" style={{ color: item.ink }}>melfy</span> : <span className="font-extrabold" style={{ color: item.ink }}>{item.mark}</span>}
     </span>
   );
 }
