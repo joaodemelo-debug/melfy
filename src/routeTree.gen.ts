@@ -27,6 +27,7 @@ import { Route as AuthenticatedMovimentacoesRouteImport } from './routes/_authen
 import { Route as AuthenticatedOrcamentoRouteImport } from './routes/_authenticated/orcamento'
 import { Route as AuthenticatedPlanosRouteImport } from './routes/_authenticated/planos'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
+import { Route as AuthenticatedConfiguracoesSectionRouteImport } from './routes/_authenticated/configuracoes.$section'
 import { Route as ApiPublicJobsMelfyNotificationsRouteImport } from './routes/api/public/jobs/melfy-notifications'
 
 const IndexRoute = IndexRouteImport.update({
@@ -120,6 +121,12 @@ const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
   path: '/relatorios',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedConfiguracoesSectionRoute =
+  AuthenticatedConfiguracoesSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => AuthenticatedConfiguracoesRoute,
+  } as any)
 const ApiPublicJobsMelfyNotificationsRoute =
   ApiPublicJobsMelfyNotificationsRouteImport.update({
     id: '/api/public/jobs/melfy-notifications',
@@ -136,7 +143,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/casa': typeof AuthenticatedCasaRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
-  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRouteWithChildren
   '/contas': typeof AuthenticatedContasRoute
   '/despesas': typeof AuthenticatedDespesasRoute
   '/entradas': typeof AuthenticatedEntradasRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/orcamento': typeof AuthenticatedOrcamentoRoute
   '/planos': typeof AuthenticatedPlanosRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRoutesByTo {
@@ -156,7 +164,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/casa': typeof AuthenticatedCasaRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
-  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRouteWithChildren
   '/contas': typeof AuthenticatedContasRoute
   '/despesas': typeof AuthenticatedDespesasRoute
   '/entradas': typeof AuthenticatedEntradasRoute
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/orcamento': typeof AuthenticatedOrcamentoRoute
   '/planos': typeof AuthenticatedPlanosRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRoutesById {
@@ -178,7 +187,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/casa': typeof AuthenticatedCasaRoute
   '/_authenticated/categorias': typeof AuthenticatedCategoriasRoute
-  '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRouteWithChildren
   '/_authenticated/contas': typeof AuthenticatedContasRoute
   '/_authenticated/despesas': typeof AuthenticatedDespesasRoute
   '/_authenticated/entradas': typeof AuthenticatedEntradasRoute
@@ -187,6 +196,7 @@ export interface FileRoutesById {
   '/_authenticated/orcamento': typeof AuthenticatedOrcamentoRoute
   '/_authenticated/planos': typeof AuthenticatedPlanosRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/_authenticated/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRouteTypes {
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/orcamento'
     | '/planos'
     | '/relatorios'
+    | '/configuracoes/$section'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -229,6 +240,7 @@ export interface FileRouteTypes {
     | '/orcamento'
     | '/planos'
     | '/relatorios'
+    | '/configuracoes/$section'
     | '/api/public/jobs/melfy-notifications'
   id:
     | '__root__'
@@ -250,6 +262,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orcamento'
     | '/_authenticated/planos'
     | '/_authenticated/relatorios'
+    | '/_authenticated/configuracoes/$section'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesById: FileRoutesById
 }
@@ -391,6 +404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/configuracoes/$section': {
+      id: '/_authenticated/configuracoes/$section'
+      path: '/$section'
+      fullPath: '/configuracoes/$section'
+      preLoaderRoute: typeof AuthenticatedConfiguracoesSectionRouteImport
+      parentRoute: typeof AuthenticatedConfiguracoesRoute
+    }
     '/api/public/jobs/melfy-notifications': {
       id: '/api/public/jobs/melfy-notifications'
       path: '/api/public/jobs/melfy-notifications'
@@ -401,11 +421,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedConfiguracoesRouteChildren {
+  AuthenticatedConfiguracoesSectionRoute: typeof AuthenticatedConfiguracoesSectionRoute
+}
+
+const AuthenticatedConfiguracoesRouteChildren: AuthenticatedConfiguracoesRouteChildren =
+  {
+    AuthenticatedConfiguracoesSectionRoute:
+      AuthenticatedConfiguracoesSectionRoute,
+  }
+
+const AuthenticatedConfiguracoesRouteWithChildren =
+  AuthenticatedConfiguracoesRoute._addFileChildren(
+    AuthenticatedConfiguracoesRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCasaRoute: typeof AuthenticatedCasaRoute
   AuthenticatedCategoriasRoute: typeof AuthenticatedCategoriasRoute
-  AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
+  AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRouteWithChildren
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
   AuthenticatedDespesasRoute: typeof AuthenticatedDespesasRoute
   AuthenticatedEntradasRoute: typeof AuthenticatedEntradasRoute
@@ -420,7 +455,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCasaRoute: AuthenticatedCasaRoute,
   AuthenticatedCategoriasRoute: AuthenticatedCategoriasRoute,
-  AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
+  AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRouteWithChildren,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
   AuthenticatedDespesasRoute: AuthenticatedDespesasRoute,
   AuthenticatedEntradasRoute: AuthenticatedEntradasRoute,

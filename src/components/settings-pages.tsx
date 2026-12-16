@@ -33,14 +33,14 @@ import { applyTheme, THEME_KEY, type ThemeChoice } from "@/lib/theme";
 export type SettingsSection = "perfil" | "aparencia" | "plano" | "notificacoes" | "regiao" | "dados" | "sessao" | "connect";
 
 const SETTINGS_ITEMS = [
-  { section: "perfil", title: "Dados pessoais", description: "Nome, contacto e palavra-passe", icon: UserRound, to: "/configuracoes/perfil" },
-  { section: "aparencia", title: "Aparência", description: "Tema claro, escuro ou automático", icon: Palette, to: "/configuracoes/aparencia" },
-  { section: "plano", title: "Subscrição", description: "Plano atual e validade", icon: Crown, to: "/configuracoes/subscricao" },
-  { section: "connect", title: "Melfy Connect", description: "Ligar o iPhone e sincronizar SMS M-Pesa", icon: Smartphone, to: "/configuracoes/connect" },
-  { section: "notificacoes", title: "Notificações", description: "Alertas e lembretes", icon: Bell, to: "/configuracoes/notificacoes" },
-  { section: "regiao", title: "Moeda e região", description: "Moeda e formato numérico", icon: Globe, to: "/configuracoes/regiao" },
-  { section: "dados", title: "Dados de demonstração", description: "Gerir registos de exemplo", icon: Database, to: "/configuracoes/dados" },
-  { section: "sessao", title: "Sessão", description: "Terminar sessão neste dispositivo", icon: LogOut, to: "/configuracoes/sessao" },
+  { section: "perfil", title: "Dados pessoais", description: "Nome, contacto e palavra-passe", icon: UserRound },
+  { section: "aparencia", title: "Aparência", description: "Tema claro, escuro ou automático", icon: Palette },
+  { section: "plano", title: "Subscrição", description: "Plano atual e validade", icon: Crown },
+  { section: "connect", title: "Melfy Connect", description: "Ligar o iPhone e sincronizar SMS M-Pesa", icon: Smartphone },
+  { section: "notificacoes", title: "Notificações", description: "Alertas e lembretes", icon: Bell },
+  { section: "regiao", title: "Moeda e região", description: "Moeda e formato numérico", icon: Globe },
+  { section: "dados", title: "Dados de demonstração", description: "Gerir registos de exemplo", icon: Database },
+  { section: "sessao", title: "Sessão", description: "Terminar sessão neste dispositivo", icon: LogOut },
 ] as const;
 
 const SECTION_TITLES: Record<SettingsSection, string> = {
@@ -60,7 +60,7 @@ export function SettingsIndexPage() {
       <PageHeader title="Definições" subtitle="Escolha uma área para gerir." />
       <nav aria-label="Áreas de definições" className="divide-y overflow-hidden rounded-xl border bg-card px-4 sm:px-5">
         {SETTINGS_ITEMS.map((item) => (
-          <Link key={item.section} to={item.to} className="grid min-h-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 transition-colors hover:text-primary sm:gap-4">
+          <Link key={item.section} to="/configuracoes/$section" params={{ section: item.section }} className="grid min-h-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 transition-colors hover:text-primary sm:gap-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground sm:size-11"><item.icon className="size-5" /></span>
             <span className="min-w-0"><span className="block break-words font-semibold">{item.title}</span><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{item.description}</span></span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
