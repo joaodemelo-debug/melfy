@@ -165,6 +165,16 @@ function Dashboard() {
         <Link to="/categorias" className="flex items-center justify-center gap-2 rounded-2xl border bg-card px-3 py-3 text-sm font-semibold shadow-sm hover:bg-muted"><span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-foreground">▦</span>Categorias</Link>
         <Link to="/casa" className="flex items-center justify-center gap-2 rounded-2xl border bg-card px-3 py-3 text-sm font-semibold shadow-sm hover:bg-muted"><span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-foreground">⌂</span>Despesas fixas</Link>
       </div>
+      <section className="grid grid-cols-2 gap-3" aria-label="Acesso rápido">
+        <Link to="/orcamento" className="melfy-glass-card flex min-h-24 flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
+          <span className="grid size-9 place-items-center rounded-full bg-[rgba(74,222,128,.12)] text-[#4ade80]"><span aria-hidden>◷</span></span>
+          <span className="text-sm font-semibold">Orçamento <span className="ml-1 text-[#4ade80]">↗</span></span>
+        </Link>
+        <Link to="/relatorios" className="melfy-glass-card flex min-h-24 flex-col justify-between gap-3 transition-transform hover:-translate-y-0.5">
+          <span className="grid size-9 place-items-center rounded-full bg-[rgba(74,222,128,.12)] text-[#4ade80]"><span aria-hidden>▥</span></span>
+          <span className="text-sm font-semibold">Relatórios <span className="ml-1 text-[#4ade80]">↗</span></span>
+        </Link>
+      </section>
       <section className="min-w-0 rounded-3xl border bg-card p-3 sm:p-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
           <h2 className="font-bold">{selectedAccount === "all" ? "Últimas atividades" : `Movimentos de ${accounts.find((a) => a.id === selectedAccount)?.name ?? "conta"}`}</h2>
