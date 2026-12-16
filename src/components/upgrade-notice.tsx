@@ -31,8 +31,8 @@ export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = 
         {isLoading ? <p className="text-sm text-muted-foreground">A verificar a sessão…</p> : user ? (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">Conta Melfy: {user.email}</p>
-            <Button asChild className="w-full"><a href={checkout} target="_blank" rel="noreferrer">Continuar para pagamento <ArrowUpRight className="size-4" /></a></Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">A confirmação do pagamento será processada pelo Melfy. Poderá regressar à aplicação para consultar o estado da subscrição.</p>
+            <Button className="w-full" disabled>Checkout em configuração</Button>
+            <p className="text-xs leading-relaxed text-muted-foreground">Os links de checkout já estão associados aos planos. Estamos a concluir a validação do webhook e a associação segura do pagamento à sua conta. Aguarde antes de efectuar o pagamento.</p>
           </div>
         ) : (
           <div className="space-y-2">
