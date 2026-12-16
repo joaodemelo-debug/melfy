@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentUser } from "@/lib/data";
 import { money } from "@/lib/format";
-import { PLANS, type PlanId } from "@/lib/plans";
+import { ESCALEPAY_CHECKOUT, PLANS, type PlanId } from "@/lib/plans";
 
 export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = false }: { open: boolean; onOpenChange: (o: boolean) => void; plan?: PlanId; annual?: boolean; signup?: boolean }) {
   const { data: user, isLoading } = useCurrentUser();
@@ -30,8 +30,8 @@ export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = 
         {isLoading ? <p className="text-sm text-muted-foreground">A verificar a sessão…</p> : user ? (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">Conta Melfy: {user.email}</p>
-            <Button className="w-full" disabled>Checkout em configuração</Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">Os links de checkout já estão associados aos planos. Estamos a concluir a validação do webhook e a associação segura do pagamento à sua conta. Aguarde antes de efectuar o pagamento.</p>
+            <Button asChild className="w-full"><a href={yearly ? ESCALEPAY_CHECKOUT.avancado.yearly : ESCALEPAY_CHECKOUT.avancado.monthly} target="_blank" rel="noopener noreferrer">Continuar para pagamento</a></Button>
+            <p className="text-xs leading-relaxed text-muted-foreground">Use no checkout o mesmo email da sua conta Melfy. A confirmação automática da subscrição ainda está em fase de integração; não faça um pagamento real até concluirmos o teste do webhook.</p>
           </div>
         ) : (
           <div className="space-y-2">
