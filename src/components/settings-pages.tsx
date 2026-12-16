@@ -27,6 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClearDemoData, useCurrentUser, usePlan } from "@/lib/data";
 import { PLANS } from "@/lib/plans";
 import { dateLabel } from "@/lib/format";
+import { UpgradeNotice } from "@/components/upgrade-notice";
 import { applyTheme, THEME_KEY, type ThemeChoice } from "@/lib/theme";
 
 export type SettingsSection = "perfil" | "aparencia" | "plano" | "notificacoes" | "regiao" | "dados" | "sessao" | "connect";
@@ -72,7 +73,7 @@ export function SettingsIndexPage() {
 
 export function SettingsDetailPage({ section }: { section: SettingsSection }) {
   const { data: user } = useCurrentUser();
-  const { plan, subscription, isAdmin } = usePlan();
+  const { plan, subscription, isAdmin, can } = usePlan();
   const clearDemo = useClearDemoData();
   const navigate = useNavigate();
   const [theme, setTheme] = useState<ThemeChoice>("system");
@@ -165,7 +166,7 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
       )}
 
       {section === "notificacoes" && <section className="rounded-xl border bg-card p-4 sm:p-6"><NotificationSettings /></section>}
-      {section === "connect" && <MelfyConnectIOS />}
+      {section === "connect" && (can("connect") ? <MelfyConnectIOS /> : <UpgradeNotice what="Melfy Connect e sincronização automática de transacções" />)}
 
       {section === "regiao" && (
         <section className="rounded-xl border bg-card p-4 sm:p-6">
