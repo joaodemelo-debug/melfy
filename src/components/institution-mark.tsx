@@ -11,7 +11,7 @@ export const MOZAMBIQUE_INSTITUTIONS = [
   { id: "moza", name: "Moza Banco", provider: "Moza Banco", color: "#1768a9", ink: "#ffffff", mark: "MOZA", kind: "bank" },
   { id: "fnb", name: "FNB Moçambique", provider: "FNB", color: "#00a5a8", ink: "#ffffff", mark: "FNB", kind: "bank" },
   { id: "access", name: "Access Bank", provider: "Access Bank", color: "#07569c", ink: "#ffffff", mark: "A", kind: "bank" },
-  { id: "cash", name: "Dinheiro em Carteira", provider: "Dinheiro físico", color: "#166534", ink: "#ffffff", mark: "MT", kind: "cash" },
+  { id: "cash", name: "Dinheiro em Carteira", provider: "Dinheiro físico", color: "#f3f5ee", ink: "#173b2a", mark: "melfy", kind: "cash" },
   { id: "other", name: "Outra instituição", provider: "Personalizada", color: "#68756a", ink: "#ffffff", mark: "+", kind: "other" },
 ] as const;
 
