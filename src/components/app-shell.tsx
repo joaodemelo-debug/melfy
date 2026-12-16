@@ -194,7 +194,7 @@ function MobileNav() {
     { to: "/contas", label: "Contas", icon: Landmark, position: "end" },
   ] as const;
   return (
-    <nav aria-label="Navegação principal" className="melfy-dynamic-island fixed inset-x-0 bottom-3 z-40 mx-auto grid w-[min(94vw,560px)] grid-cols-5 items-center rounded-[2rem] border px-2 py-2 backdrop-blur-xl">
+    <nav aria-label="Navegação principal" className="melfy-dynamic-island fixed inset-x-0 bottom-3 z-40 mx-auto grid w-[min(94vw,390px)] grid-cols-3 items-center rounded-[2rem] border px-2 py-2 backdrop-blur-xl">
       {items.map((item) => {
         const active = pathname.startsWith(item.to);
         return (
