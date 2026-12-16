@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Lock, ArrowUpRight } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,7 +12,6 @@ export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = 
   const { data: user, isLoading } = useCurrentUser();
   const [yearly, setYearly] = useState(annual);
   const p = PLANS[plan];
-  const checkout = yearly ? ESCALEPAY_CHECKOUT.avancado.yearly : ESCALEPAY_CHECKOUT.avancado.monthly;
   const amount = yearly ? p.yearly : p.price;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
