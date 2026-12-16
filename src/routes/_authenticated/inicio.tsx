@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUp, ArrowDown, CreditCard, Maximize2, ReceiptText } from "lucide-react";
+import { ArrowUp, ArrowDown, Maximize2, ReceiptText, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -14,12 +14,15 @@ import {
   useCategories,
   useLoanPayments,
   useTransactions,
+  type Account,
 } from "@/lib/data";
-import { money, monthLabel, num } from "@/lib/format";
+import { dateLabel, money, monthLabel, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { inPeriod, type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import { emojiFor } from "@/lib/emoji";
+import { InstitutionMark } from "@/components/institution-mark";
+import { filterTransactionsForAccount } from "@/lib/dashboard";
 
 export const Route = createFileRoute("/_authenticated/inicio")({
   staticData: { sitemap: false },
@@ -58,6 +61,7 @@ function Dashboard() {
   const confirmed = transactions.filter((t) => t.confirmed !== false);
   const balances = useMemo(() => accountBalances(accounts, transactions, payments), [accounts, transactions, payments]);
   const totalAccounts = accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0);
+  const selectedTransactions = useMemo(() => filterTransactionsForAccount(confirmed, selectedAccount), [confirmed, selectedAccount]);
 
   const inRange = confirmed.filter((t) => inPeriod(t.tx_date, period));
   const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
@@ -66,27 +70,44 @@ function Dashboard() {
   const activities = useMemo(() => {
     const days = Number(activityDays);
     const cutoff = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-    return confirmed
+    return selectedTransactions
       .filter((t) => t.tx_date.slice(0, 10) >= cutoff)
-      .filter((t) => selectedAccount === "all" || t.account_id === selectedAccount)
       .sort((a, b) => b.tx_date.localeCompare(a.tx_date))
       .slice(0, 8);
-  }, [confirmed, activityDays, selectedAccount]);
+  }, [selectedTransactions, activityDays]);
+
+  function moveAccount(direction: -1 | 1) {
+    const ids = ["all", ...accounts.map((account) => account.id)];
+    const index = Math.max(0, ids.indexOf(selectedAccount));
+    const next = ids[(index + direction + ids.length) % ids.length];
+    if (next) setSelectedAccount(next);
+  }
+
+  function selectBySwipe(startX: number, endX: number) {
+    if (Math.abs(endX - startX) < 38) return;
+    moveAccount(endX < startX ? 1 : -1);
+  }
+
+  const selectedAccountData: Account | null = accounts.find((account) => account.id === selectedAccount) ?? null;
+  const dayLabel = new Intl.DateTimeFormat("pt-MZ", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
   return (
     <div className="space-y-3 sm:space-y-5">
+      <div className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
+        <span className="capitalize">{dayLabel}</span><span className="font-medium">{period.label}</span>
+      </div>
       <section className="relative isolate overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-[#064e3b] via-[#022c22] to-[#047857] p-4 text-white shadow-xl shadow-emerald-950/20 sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[28px] border-white/10" />
         <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5 blur-2xl" />
         <div className="relative">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white/80">Saldo consolidado</p>
-              <p className="tnum mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{fmtMoney(totalAccounts, hidden)}</p>
-              <p className="mt-2 text-xs font-medium text-white/75">Total disponível em {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">{selectedAccountData?.name ?? "Saldo consolidado"}</p>
+              <p className="tnum mt-2 break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{fmtMoney(selectedAccountData ? balances.get(selectedAccountData.id) ?? 0 : totalAccounts, hidden)}</p>
+              <p className="mt-2 text-xs font-medium text-white/75">{selectedAccountData ? "Saldo disponível nesta conta" : `Disponível em ${accounts.length} conta${accounts.length === 1 ? "" : "s"}`}</p>
             </div>
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-lime-400/90 text-emerald-950 shadow-inner sm:size-16">
-              <CreditCard className="size-7 sm:size-8" />
+            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/25 bg-white/15 shadow-inner sm:size-16">
+              {selectedAccountData ? <InstitutionMark institution={selectedAccountData.institution ?? selectedAccountData.type} size="lg" /> : <span className="text-3xl" aria-hidden>▤</span>}
             </span>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:mt-7 sm:gap-6 sm:pt-5">
@@ -109,16 +130,22 @@ function Dashboard() {
       </section>
 
       <section className="space-y-2">
-        <div className="flex items-center justify-between"><h2 className="font-bold">Contas</h2><Link to="/contas" className="text-xs font-semibold text-primary">Gerir</Link></div>
-        <div className="melfy-account-stack flex items-stretch overflow-x-auto">
-          <button type="button" onClick={() => setSelectedAccount("all")} className={cn("melfy-stack-card melfy-stack-primary min-w-[88%] snap-start rounded-3xl p-4 text-left text-white shadow-xl sm:min-w-[76%]", selectedAccount === "all" && "ring-2 ring-primary ring-offset-2")} style={{background:"linear-gradient(135deg,#064e3b,#022c22 60%,#047857)"}}>
-            <span className="text-xs font-semibold text-white/75">Todas as contas</span><p className="mt-4 text-2xl font-extrabold">{fmtMoney(totalAccounts, hidden)}</p><span className="mt-2 block text-[10px] text-white/70">Saldo consolidado · {accounts.length} conta{accounts.length === 1 ? "" : "s"}</span>
+        <div className="flex items-center justify-between"><div><h2 className="font-bold">Cartões e contas</h2><p className="text-xs text-muted-foreground">{selectedAccountData?.name ?? "Todas as contas"} · {accounts.length} conta{accounts.length === 1 ? "" : "s"}</p></div><div className="flex items-center gap-1"><button type="button" aria-label="Conta anterior" onClick={() => moveAccount(-1)} className="grid size-9 place-items-center rounded-full border bg-card text-muted-foreground"><ChevronLeft className="size-4" /></button><button type="button" aria-label="Próxima conta" onClick={() => moveAccount(1)} className="grid size-9 place-items-center rounded-full border bg-card text-muted-foreground"><ChevronRight className="size-4" /></button><Link to="/contas" className="ml-2 text-xs font-semibold text-primary">Gerir</Link></div></div>
+        <div className="melfy-card-deck" onTouchStart={(event) => { (event.currentTarget as HTMLDivElement).dataset["touchStartX"] = String(event.touches[0]?.clientX ?? 0); }} onTouchEnd={(event) => { const start = Number((event.currentTarget as HTMLDivElement).dataset["touchStartX"] ?? 0); selectBySwipe(start, event.changedTouches[0]?.clientX ?? start); }}>
+          <div className="melfy-card-deck__behind" aria-hidden>
+            {accounts.filter((account) => account.id !== selectedAccount).slice(0, 2).map((account, index) => <div key={account.id} className={`melfy-virtual-card melfy-virtual-card--back melfy-virtual-card--back-${index + 1}`} style={{ background: `linear-gradient(135deg, ${account.account_color ?? "var(--primary)"}, color-mix(in oklch, ${account.account_color ?? "var(--primary)"} 72%, var(--foreground)))` }} />)}
+          </div>
+          <button type="button" onClick={() => moveAccount(1)} onKeyDown={(event) => { if (event.key === "ArrowLeft") moveAccount(-1); if (event.key === "ArrowRight") moveAccount(1); }} className="melfy-virtual-card relative z-10 w-full overflow-hidden rounded-3xl p-5 text-left text-white shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-7" style={{ background: selectedAccountData ? `linear-gradient(130deg, ${selectedAccountData.account_color ?? "var(--primary)"}, color-mix(in oklch, ${selectedAccountData.account_color ?? "var(--primary)"} 58%, var(--foreground)))` : "linear-gradient(135deg, var(--primary), color-mix(in oklch, var(--primary) 55%, var(--foreground)))" }} aria-label="Cartão selecionado. Toque ou deslize para mudar de conta" onTouchEnd={(event) => { const start = Number((event.currentTarget as HTMLButtonElement).dataset["touchStartX"] ?? 0); selectBySwipe(start, event.changedTouches[0]?.clientX ?? start); }} onTouchStart={(event) => { (event.currentTarget as HTMLButtonElement).dataset["touchStartX"] = String(event.touches[0]?.clientX ?? 0); }}>
+            <div className="pointer-events-none absolute -right-10 -top-20 size-56 rounded-full border-[24px] border-white/10" />
+            <span className="relative flex items-start justify-between gap-3"><span className="min-w-0"><span className="block text-xs font-medium tracking-wide text-white/75">{selectedAccountData?.name ?? "Todas as contas"}</span><span className="mt-1 block text-[10px] text-white/65">{selectedAccountData?.type ?? "Visão consolidada"}</span></span><span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/25 bg-white/15"><span className="rounded-lg"><InstitutionMark institution={selectedAccountData?.institution ?? selectedAccountData?.type ?? "other"} size="sm" /></span></span></span>
+            <span className="relative mt-8 block text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">Saldo disponível</span><span className="tnum relative mt-1 block break-words text-2xl font-extrabold sm:text-3xl">{fmtMoney(selectedAccountData ? balances.get(selectedAccountData.id) ?? 0 : totalAccounts, hidden)}</span>
+            <span className="relative mt-7 flex items-end justify-between gap-3"><span className="text-xs tracking-[0.2em] text-white/65">•••• •••• {selectedAccountData?.account_number?.slice(-4) ?? "MELFY"}</span><span className="text-xs font-semibold text-white/75">{selectedAccountData ? "Conta selecionada" : `${accounts.length} contas`}</span></span>
           </button>
-          {accounts.map((account, index) => <button key={account.id} type="button" onClick={() => setSelectedAccount(account.id)} aria-label={`Selecionar conta ${account.name}`} className={cn("melfy-stack-card melfy-stack-account min-w-[82%] snap-start rounded-3xl p-4 text-left text-white shadow-xl", selectedAccount === account.id && "ring-2 ring-primary ring-offset-2")} style={{background:`linear-gradient(135deg,${account.account_color ?? "#166534"},#111827)`, zIndex: accounts.length-index}} >
-            <span className="text-xs font-semibold text-white/75">{account.name}</span><p className="mt-4 text-2xl font-extrabold">{fmtMoney(balances.get(account.id) ?? 0, hidden)}</p><span className="mt-2 block text-[10px] text-white/70">•••• {account.account_number?.slice(-4) ?? "MELFY"}</span>
-          </button>)}
         </div>
-        <p className="text-center text-[10px] text-muted-foreground">Arraste para o lado para alternar entre contas</p>
+        <div className="flex items-center justify-center gap-1.5" aria-label="Selecionar cartão">
+          {[{ id: "all", name: "Todas" }, ...accounts.map((account) => ({ id: account.id, name: account.name }))].map((item) => <button key={item.id} type="button" onClick={() => setSelectedAccount(item.id)} aria-label={`Mostrar movimentos: ${item.name}`} aria-pressed={selectedAccount === item.id} className={cn("h-2 rounded-full transition-all", selectedAccount === item.id ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30")} />)}
+        </div>
+        <p className="text-center text-[10px] text-muted-foreground">Deslize o cartão para ver outra conta. Os movimentos abaixo acompanham a seleção.</p>
       </section>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         <Link to="/categorias" className="flex items-center justify-center gap-2 rounded-2xl border bg-card px-3 py-3 text-sm font-semibold shadow-sm hover:bg-muted"><span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-foreground">▦</span>Categorias</Link>
@@ -155,7 +182,7 @@ function Dashboard() {
               const isIncome = transaction.type === "income";
               const typeLabel = isTransfer ? "Transferência enviada" : isIncome ? "Receita registada" : "Despesa registada";
               const movementEmoji = isTransfer ? "↔️" : emojiFor(transaction.description, categoryName, transaction.type);
-              const tone = isTransfer ? "bg-violet-100 text-violet-700" : isIncome ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600";
+              const tone = isTransfer ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground";
               return (
                 <div key={transaction.id} className="flex min-w-0 items-center gap-3 py-2.5 sm:py-3">
                   <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-xl", tone)} aria-hidden>{movementEmoji}</span>
@@ -164,8 +191,8 @@ function Dashboard() {
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{transaction.description || categoryName || typeLabel}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className={cn("tnum text-sm font-bold", isTransfer ? "text-violet-700" : isIncome ? "text-emerald-600" : "text-rose-600")}>{isIncome ? "+" : "−"}{money(num(transaction.amount))}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{new Date(transaction.tx_date).toLocaleDateString("pt-PT", { day: "2-digit", month: "short" })} {transaction.created_at ? "· " + new Date(transaction.created_at).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : ""}</p>
+                    <p className={cn("tnum text-sm font-bold", isIncome ? "text-positive" : "text-foreground")}>{isTransfer ? "↔ " : isIncome ? "+" : "−"}{money(num(transaction.amount))}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{dateLabel(transaction.tx_date)} {transaction.created_at ? "· " + new Date(transaction.created_at).toLocaleTimeString("pt-MZ", { hour: "2-digit", minute: "2-digit" }) : ""}</p>
                   </div>
                 </div>
               );
