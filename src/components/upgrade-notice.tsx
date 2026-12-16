@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentUser } from "@/lib/data";
 import { money } from "@/lib/format";
-import { ESCALEPAY_CHECKOUT, PLANS, type PlanId } from "@/lib/plans";
+import { PLANS, type PlanId } from "@/lib/plans";
 
 export function PaymentDialog({ open, onOpenChange, plan = "avancado", annual = false }: { open: boolean; onOpenChange: (o: boolean) => void; plan?: PlanId; annual?: boolean; signup?: boolean }) {
   const { data: user, isLoading } = useCurrentUser();
