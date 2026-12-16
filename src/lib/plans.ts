@@ -56,3 +56,21 @@ export function effectivePlan(sub: { plan: string; status: string; expires_at: s
   if (!sub || !hasSubscriptionAccess(sub, today)) return "pessoal";
   return sub.plan === "avancado" || sub.plan === "casa" ? "avancado" : "pessoal";
 }
+
+
+// Legacy manual receipt review remains available for existing pending requests.
+export const PAYMENT = {
+  holder: "João de Melo Salomão Massingue",
+  contact: "852082348",
+  methods: [
+    { label: "M-Pesa", fields: [{ name: "Número", value: "852082348" }] },
+    { label: "e-Mola", fields: [{ name: "Número", value: "874677196" }] },
+    {
+      label: "Millennium BIM",
+      fields: [
+        { name: "NIB", value: "0001 00000125392414257" },
+        { name: "Número de conta", value: "1253924142" },
+      ],
+    },
+  ],
+};
