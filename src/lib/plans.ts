@@ -1,5 +1,5 @@
 export type PlanId = "pessoal" | "avancado";
-export type Feature = "multi_accounts" | "photos" | "savings" | "transfers" | "household" | "export" | "budget_categories";
+export type Feature = "multi_accounts" | "photos" | "savings" | "transfers" | "household" | "export" | "budget_categories" | "connect";
 
 export const PLANS: Record<PlanId, { name: string; price: number; yearly: number; tagline: string; features: Feature[]; perks: string[] }> = {
   pessoal: {
@@ -19,7 +19,7 @@ export const PLANS: Record<PlanId, { name: string; price: number; yearly: number
   avancado: {
     name: "Avançado", price: 350, yearly: 3500,
     tagline: "Mais controlo, flexibilidade e análise financeira.",
-    features: ["multi_accounts", "photos", "transfers", "household", "budget_categories"],
+    features: ["multi_accounts", "photos", "transfers", "household", "budget_categories", "connect"],
     perks: [
       "Tudo o que está incluído no Free",
       "Contas financeiras ilimitadas",
