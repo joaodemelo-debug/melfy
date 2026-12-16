@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePlan } from "@/lib/data";
 import { dateLabel, money } from "@/lib/format";
