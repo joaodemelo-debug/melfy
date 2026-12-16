@@ -17,7 +17,7 @@ export const PLANS: Record<PlanId, { name: string; price: number; yearly: number
     ],
   },
   avancado: {
-    name: "Avançado", price: 350, yearly: 3500,
+    name: "Avançado", price: 279, yearly: 2799,
     tagline: "Mais controlo, flexibilidade e análise financeira.",
     features: ["multi_accounts", "photos", "transfers", "household", "budget_categories", "connect"],
     perks: [
