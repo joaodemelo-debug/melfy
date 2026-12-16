@@ -887,3 +887,88 @@ body { -webkit-tap-highlight-color: transparent; }
   -webkit-backdrop-filter: blur(24px);
 }
 .melfy-reports-page [data-slot="select-trigger"] { color: white; }
+
+
+/* Melfy unified interface — iPhone-first responsive system */
+:root {
+  --melfy-page: #f3f5ee;
+  --melfy-panel: #ffffff;
+  --melfy-panel-soft: #f8f9f5;
+  --melfy-ink: #20251d;
+  --melfy-subtle: #747d6e;
+  --melfy-stroke: #e8ecdf;
+  --melfy-accent: #84cc16;
+  --melfy-radius-card: 1.45rem;
+  --melfy-radius-control: 0.95rem;
+  --melfy-shadow-card: 0 8px 28px rgba(42,54,29,.055);
+}
+html, body, #root { min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.app-shell-root {
+  min-height: 100svh;
+  min-height: 100dvh;
+  background: var(--background);
+}
+.melfy-topbar {
+  min-height: calc(3.75rem + env(safe-area-inset-top, 0px));
+  padding-top: calc(.65rem + env(safe-area-inset-top, 0px)) !important;
+}
+.app-main {
+  width: 100%;
+  max-width: 1400px;
+  padding-top: clamp(1rem, 3vw, 1.75rem);
+  padding-bottom: calc(7.75rem + env(safe-area-inset-bottom, 0px));
+}
+.app-main > * { min-width: 0; }
+.app-main :is(h1,h2,h3) {
+  color: var(--foreground);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.app-main h1 { font-size: clamp(1.55rem, 5vw, 2rem); line-height: 1.12; font-weight: 800; }
+.app-main h2 { font-size: clamp(1rem, 3.5vw, 1.2rem); line-height: 1.25; font-weight: 750; }
+.app-main :is(.rounded-xl.border.bg-card,.rounded-2xl.border.bg-card,.rounded-3xl.border.bg-card,.stat-card) {
+  border-radius: var(--melfy-radius-card);
+  border-color: var(--border);
+  box-shadow: var(--melfy-shadow-card);
+}
+.app-main :is(input,textarea,select,[role="combobox"]) {
+  min-height: 2.9rem;
+  border-radius: var(--melfy-radius-control);
+  font-size: 16px;
+}
+.app-main :is(button,[role="button"]) { touch-action: manipulation; }
+.app-main button:not(:disabled) { cursor: pointer; }
+.app-main :is(button,a,[role="button"]) { -webkit-tap-highlight-color: transparent; }
+.melfy-dynamic-island {
+  bottom: max(.65rem, env(safe-area-inset-bottom, 0px));
+  width: min(94vw, 560px);
+}
+.melfy-fab {
+  right: max(1rem, env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+@media (min-width: 1024px) {
+  .app-main { padding-bottom: 5.5rem; }
+  .melfy-fab { bottom: 1.5rem !important; }
+}
+@media (max-width: 767px) {
+  .melfy-topbar { padding-left: max(1rem, env(safe-area-inset-left, 0px)) !important; padding-right: max(1rem, env(safe-area-inset-right, 0px)) !important; }
+  .app-main { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
+  .app-main :is(.grid-cols-2,.grid-cols-3,.grid-cols-4) { min-width: 0; }
+  .app-main .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .melfy-dynamic-island { padding-bottom: max(.5rem, env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 380px) {
+  .app-main { padding-left: .8rem; padding-right: .8rem; }
+  .melfy-dynamic-island { width: calc(100vw - 1rem); }
+  .melfy-dynamic-island a { padding-left: .15rem; padding-right: .15rem; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
