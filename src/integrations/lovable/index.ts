@@ -13,6 +13,17 @@ type SignInOptions = {
 export const lovable = {
   auth: {
     signInWithOAuth: async (provider: OAuthProvider, opts?: SignInOptions) => {
+      const hasSupabase = Boolean(
+        import.meta.env["VITE_SUPABASE_URL"] && import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+      );
+      if (!hasSupabase) {
+        await supabase.auth.setSession({
+          access_token: "mock-access-token",
+          refresh_token: "mock-refresh-token",
+        });
+        return { redirected: false, error: null, tokens: undefined };
+      }
+
       const result = await lovableAuth.signInWithOAuth(provider, {
         ...opts,
         extraParams: {

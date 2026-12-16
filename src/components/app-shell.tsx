@@ -80,29 +80,52 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { hasAccess, isAdmin, isLoading } = usePlan();
-  const accessExempt = pathname.startsWith("/configuracoes") || pathname.startsWith("/planos") || pathname.startsWith("/admin");
+  const accessExempt =
+    pathname.startsWith("/configuracoes") ||
+    pathname.startsWith("/planos") ||
+    pathname.startsWith("/admin");
   const contentAllowed = hasAccess || isAdmin || accessExempt;
   return (
-    <div className="app-shell-root min-h-screen bg-background">
-      <header className="melfy-topbar sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-surface/95 px-4 py-3 backdrop-blur sm:px-6">
-        <Link to="/inicio" className="shrink-0"><MelfyBrand className="text-xl [&_svg]:size-6" /></Link>
-        <div className="flex min-w-0 items-center gap-2">
-          <Link
-            to="/configuracoes"
-            aria-label="Abrir definições"
-            title="Definições"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <Settings className="size-4" />
+    <div className="app-shell-root melfy-shell">
+      <header className="melfy-topbar">
+        <div className="melfy-topbar-inner">
+          <Link to="/inicio" className="shrink-0">
+            <MelfyBrand className="text-xl [&_svg]:size-6" />
           </Link>
-          <PrivacyToggle />
-          <ThemeToggle />
-</div>
+          <div className="melfy-top-pill">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                aria-label="Administração"
+                title="Administração"
+                className="melfy-top-pill-btn"
+              >
+                <Shield className="size-4" />
+              </Link>
+            )}
+            <Link
+              to="/configuracoes"
+              aria-label="Abrir definições"
+              title="Definições"
+              className="melfy-top-pill-btn"
+            >
+              <Settings className="size-4" />
+            </Link>
+            <PrivacyToggle />
+            <ThemeToggle />
+          </div>
+        </div>
       </header>
-      <main className="app-main mx-auto w-full min-w-0 max-w-[1400px] px-4 pt-5 sm:px-6 lg:px-8 lg:pt-7">
+      <main className="app-main melfy-container">
         {isLoading ? (
-          <div className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">A verificar os acessos da sua conta…</div>
-        ) : contentAllowed ? children : <ActivationScreen />}
+          <div className="melfy-glass-card p-8 text-center text-sm text-muted-foreground">
+            A verificar os acessos da sua conta…
+          </div>
+        ) : contentAllowed ? (
+          children
+        ) : (
+          <ActivationScreen />
+        )}
       </main>
       <MobileNav />
       <QuickAdd floating />
@@ -194,15 +217,17 @@ function MobileNav() {
     { to: "/contas", label: "Contas", icon: Landmark, position: "end" },
   ] as const;
   return (
-    <nav aria-label="Navegação principal" className="melfy-dynamic-island fixed inset-x-0 bottom-3 z-40 mx-auto grid w-[min(94vw,390px)] grid-cols-3 items-center rounded-[2rem] border px-2 py-2 backdrop-blur-xl">
+    <nav aria-label="Navegação principal" className="melfy-dynamic-island">
       {items.map((item) => {
         const active = pathname.startsWith(item.to);
         return (
-          <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined}
-            className={cn(
-              item.position === "center" ? "melfy-island-center-btn" : "melfy-island-tab",
-              active && item.position !== "center" && "text-white",
-            )}>
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={active ? "page" : undefined}
+            data-active={active ? "true" : undefined}
+            className={item.position === "center" ? "melfy-island-center-btn" : "melfy-island-tab"}
+          >
             <item.icon className={cn(item.position === "center" ? "size-6" : "size-[18px]")} />
             {item.position !== "center" && <span>{item.label}</span>}
             {item.position === "center" && <span className="sr-only">Início</span>}
@@ -275,7 +300,7 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 }
 
 export function ThemeToggle() {
-  const [theme, setThemeState] = useState<ThemeChoice>("light");
+  const [theme, setThemeState] = useState<ThemeChoice>("dark");
 
   useEffect(() => {
     setThemeState(readSavedTheme());
@@ -288,33 +313,45 @@ export function ThemeToggle() {
   }
 
   return (
-    <Button
-      variant="outline"
-      size="icon"
+    <button
+      type="button"
       aria-label={theme === "dark" ? "Mudar para tema claro" : "Mudar para tema escuro"}
       title={theme === "dark" ? "Tema claro" : "Tema escuro"}
       onClick={toggle}
-      className="rounded-full"
+      className="melfy-top-pill-btn cursor-pointer"
     >
       {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </Button>
+    </button>
   );
 }
 
 function PrivacyToggle({ wide = false }: { wide?: boolean }) {
   const hidden = usePrivacy();
+  if (wide) {
+    return (
+      <Button
+        variant="ghost"
+        size="default"
+        aria-label={hidden ? "Mostrar saldos" : "Ocultar saldos"}
+        title={hidden ? "Mostrar saldos" : "Ocultar saldos"}
+        className="w-full justify-start gap-3 text-muted-foreground"
+        onClick={() => setPrivacy(!hidden)}
+      >
+        {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+        {hidden ? "Mostrar saldos" : "Ocultar saldos"}
+      </Button>
+    );
+  }
   return (
-    <Button
-      variant="ghost"
-      size={wide ? "default" : "icon"}
+    <button
+      type="button"
       aria-label={hidden ? "Mostrar saldos" : "Ocultar saldos"}
       title={hidden ? "Mostrar saldos" : "Ocultar saldos"}
-      className={cn(wide ? "w-full justify-start gap-3 text-muted-foreground" : "text-muted-foreground")}
+      className="melfy-top-pill-btn cursor-pointer"
       onClick={() => setPrivacy(!hidden)}
     >
       {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-      {wide && (hidden ? "Mostrar saldos" : "Ocultar saldos")}
-    </Button>
+    </button>
   );
 }
 
