@@ -2,16 +2,16 @@ export type ThemeChoice = "light" | "dark" | "system";
 
 export const THEME_KEY = "melfy-theme";
 
-/** Photos-first default: light. */
+/** Dark glassmorphism is the default Melfy experience. */
 export function readSavedTheme(): ThemeChoice {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "dark";
   try {
     const value = window.localStorage.getItem(THEME_KEY);
     if (value === "light" || value === "dark" || value === "system") return value;
   } catch {
     /* storage unavailable — keep default */
   }
-  return "light";
+  return "dark";
 }
 
 export function applyTheme(theme: ThemeChoice) {
@@ -31,4 +31,4 @@ export function setThemeChoice(theme: ThemeChoice) {
 
 /** Runs before first paint so the theme never flashes dark. */
 export const THEME_INIT_SCRIPT =
-  '(function(){try{var t=localStorage.getItem("melfy-theme");if(t!=="light"&&t!=="dark"&&t!=="system")t="light";var d=document.documentElement;d.dataset.theme=t;d.classList.toggle("dark",t==="dark");}catch(e){d=document.documentElement;d.dataset.theme="light";}})();';
+  '(function(){try{var t=localStorage.getItem("melfy-theme");if(t!=="light"&&t!=="dark"&&t!=="system")t="dark";var d=document.documentElement;d.dataset.theme=t;d.classList.toggle("dark",t==="dark");}catch(e){d=document.documentElement;d.dataset.theme="dark";}})();';
