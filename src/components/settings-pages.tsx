@@ -26,7 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClearDemoData, useCurrentUser, usePlan } from "@/lib/data";
 import { PLANS } from "@/lib/plans";
 import { dateLabel } from "@/lib/format";
-import { UpgradeNotice } from "@/components/upgrade-notice";
+import { UpgradeButton, UpgradeNotice } from "@/components/upgrade-notice";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -270,19 +270,28 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {subscription?.expires_at
-                  ? `Válido até ${dateLabel(subscription.expires_at)}`
+                  ? expired
+                    ? `Expirou em ${dateLabel(subscription.expires_at)}`
+                    : `Válido até ${dateLabel(subscription.expires_at)}`
                   : isAdmin
                     ? "Sem expiração"
-                    : "Aguardando confirmação de pagamento"}
+                    : "Ative através da EscalePay"}
               </p>
             </div>
-            <Button
-              variant="outline"
-              className="w-full rounded-full sm:w-auto"
-              onClick={() => navigate({ to: "/planos" })}
-            >
-              Ver planos
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {!isAdmin && (expired || subscription?.status !== "active") && (
+                <UpgradeButton className="w-full rounded-full sm:w-auto">
+                  {expired ? "Renovar via EscalePay" : "Pagar com EscalePay"}
+                </UpgradeButton>
+              )}
+              <Button
+                variant="outline"
+                className="w-full rounded-full sm:w-auto"
+                onClick={() => navigate({ to: "/planos" })}
+              >
+                Ver planos
+              </Button>
+            </div>
           </div>
         </section>
       )}
