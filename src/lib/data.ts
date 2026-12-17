@@ -465,3 +465,30 @@ export function useUpdateSubscription() {
     },
   });
 }
+
+export function useActivateFreePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const user_id = await uid();
+      const { error } = await supabase.rpc("activate_free_plan");
+      if (error) {
+        const { error: upsertError } = await supabase.from("subscriptions").upsert(
+          {
+            user_id,
+            plan: "pessoal",
+            status: "active",
+            expires_at: null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" },
+        );
+        if (upsertError) throw error;
+      }
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["my-subscription"] });
+      await qc.invalidateQueries();
+    },
+  });
+}

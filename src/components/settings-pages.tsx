@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useChildMatches, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Check,
@@ -23,9 +23,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/page-header";
 import { supabase } from "@/integrations/supabase/client";
-import { useClearDemoData, useCurrentUser, usePlan } from "@/lib/data";
+import { useActivateFreePlan, useClearDemoData, useCurrentUser, usePlan } from "@/lib/data";
 import { PLANS } from "@/lib/plans";
-import { dateLabel } from "@/lib/format";
+import { dateLabel, todayISO } from "@/lib/format";
 import { UpgradeButton, UpgradeNotice } from "@/components/upgrade-notice";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -96,11 +96,11 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
 };
 
 export function SettingsIndexPage() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const hasChildMatch = useChildMatches({ select: (matches) => matches.length > 0 });
 
   // The detail route is a child of /configuracoes. Render its Outlet instead of
   // keeping the settings index mounted above every detail page.
-  if (pathname !== "/configuracoes") return <Outlet />;
+  if (hasChildMatch) return <Outlet />;
 
   return (
     <div className="space-y-5">
@@ -135,7 +135,8 @@ export function SettingsIndexPage() {
 
 export function SettingsDetailPage({ section }: { section: SettingsSection }) {
   const { data: user } = useCurrentUser();
-  const { plan, subscription, isAdmin, can } = usePlan();
+  const { plan, subscription, isAdmin, hasAccess, can } = usePlan();
+  const activateFree = useActivateFreePlan();
   const clearDemo = useClearDemoData();
   const navigate = useNavigate();
   const [theme, setTheme] = useState<ThemeChoice>("dark");
@@ -155,12 +156,26 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
     (metadata["full_name"] as string | undefined) ??
     "";
   const phone = (metadata["phone"] as string | undefined) ?? "";
-  const expired =
-    !!subscription?.expires_at &&
-    subscription.expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const today = todayISO();
+  const expired = !!subscription?.expires_at && subscription.expires_at.slice(0, 10) < today;
+  const adminSuspended =
+    subscription?.status === "suspended" && !!subscription?.expires_at && !expired;
+  const canUseFreePlan = !isAdmin && !hasAccess && !adminSuspended;
+
+  async function handleUseFreePlan() {
+    try {
+      await activateFree.mutateAsync();
+      toast.success("Plano gratuito ativado. Já pode continuar a usar o Melfy.");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Não foi possível ativar o plano gratuito.";
+      toast.error(message);
+    }
+  }
+
   const subscriptionStatus = isAdmin
     ? "Administrador"
-    : subscription?.status === "suspended"
+    : adminSuspended
       ? "Suspensa"
       : expired
         ? "Expirada"
@@ -275,14 +290,27 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
                     : `Válido até ${dateLabel(subscription.expires_at)}`
                   : isAdmin
                     ? "Sem expiração"
-                    : "Ative através da EscalePay"}
+                    : subscription?.status === "active"
+                      ? "Plano gratuito ativo"
+                      : "Ative com a EscalePay ou use o plano gratuito"}
               </p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-wrap gap-2">
               {!isAdmin && (expired || subscription?.status !== "active") && (
                 <UpgradeButton className="w-full rounded-full sm:w-auto">
                   {expired ? "Renovar via EscalePay" : "Pagar com EscalePay"}
                 </UpgradeButton>
+              )}
+              {canUseFreePlan && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={activateFree.isPending}
+                  onClick={handleUseFreePlan}
+                  className="w-full rounded-full sm:w-auto"
+                >
+                  {activateFree.isPending ? "A ativar…" : "Usar plano gratuito"}
+                </Button>
               )}
               <Button
                 variant="outline"

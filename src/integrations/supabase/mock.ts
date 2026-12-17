@@ -557,6 +557,38 @@ export function createMockSupabaseClient(): SupabaseClient<Database> {
     async rpc(fn: string, args?: Record<string, unknown>) {
       if (fn === "has_role") return { data: true, error: null };
       if (fn === "has_active_subscription") return { data: true, error: null };
+      if (fn === "activate_free_plan") {
+        const session = readSession();
+        if (!session) return { data: null, error: new Error("Sessão expirada.") };
+        const subs = getTable("subscriptions");
+        const existing = subs.find((s) => s["user_id"] === session.user.id);
+        if (
+          existing &&
+          existing["status"] === "suspended" &&
+          typeof existing["expires_at"] === "string" &&
+          existing["expires_at"].slice(0, 10) >= todayDate()
+        ) {
+          return { data: null, error: new Error("Subscrição suspensa pelo administrador.") };
+        }
+        if (existing) {
+          existing["plan"] = "pessoal";
+          existing["status"] = "active";
+          existing["expires_at"] = null;
+          existing["updated_at"] = nowIso();
+          return { data: { ...existing }, error: null };
+        }
+        const created: Row = {
+          id: crypto.randomUUID(),
+          user_id: session.user.id,
+          plan: "pessoal",
+          status: "active",
+          expires_at: null,
+          created_at: nowIso(),
+          updated_at: nowIso(),
+        };
+        subs.push(created);
+        return { data: { ...created }, error: null };
+      }
       if (fn === "approve_payment_receipt") {
         const id = args?.["_receipt_id"];
         const receipt = getTable("payment_receipts").find((r) => r["id"] === id);

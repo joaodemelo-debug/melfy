@@ -916,6 +916,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_free_plan: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Tables"]["subscriptions"]["Row"]
+      }
       approve_payment_receipt: {
         Args: { _receipt_id: string }
         Returns: string

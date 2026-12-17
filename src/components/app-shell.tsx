@@ -1,6 +1,5 @@
-
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useChildMatches, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ActivationScreen } from "@/components/activation-screen";
 import {
   ArrowDownLeft,
@@ -77,13 +76,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+const EXEMPT_ROUTE_IDS = new Set([
+  "/_authenticated/configuracoes",
+  "/_authenticated/configuracoes/$section",
+  "/_authenticated/planos",
+  "/_authenticated/admin",
+]);
+
 function Shell({ children }: { children: ReactNode }) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const resolvedPathname = useRouterState({
+    select: (s) => s.resolvedLocation?.pathname ?? s.location.pathname,
+  });
+  const childMatchIsExempt = useChildMatches({
+    select: (matches) =>
+      matches.length > 0 && matches.every((match) => EXEMPT_ROUTE_IDS.has(match.routeId)),
+  });
   const { hasAccess, isAdmin, isLoading } = usePlan();
-  const accessExempt =
-    pathname.startsWith("/configuracoes") ||
-    pathname.startsWith("/planos") ||
-    pathname.startsWith("/admin");
+  const isExemptPath =
+    resolvedPathname.startsWith("/configuracoes") ||
+    resolvedPathname.startsWith("/planos") ||
+    resolvedPathname.startsWith("/admin");
+  const accessExempt = childMatchIsExempt && isExemptPath;
   const contentAllowed = hasAccess || isAdmin || accessExempt;
   return (
     <div className="app-shell-root melfy-shell">
@@ -137,7 +150,15 @@ function Brand({ collapsed }: { collapsed: boolean }) {
     return (
       <div className="flex items-center justify-center py-7">
         <Link to="/inicio" aria-label="Melfy">
-          <svg className="size-8 text-primary" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 25V12L11 6L16 15L21 6L28 12V25" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <svg className="size-8 text-primary" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path
+              d="M4 25V12L11 6L16 15L21 6L28 12V25"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </Link>
       </div>
     );
@@ -145,46 +166,76 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="relative z-10 flex shrink-0 items-center gap-3 bg-sidebar px-5 py-7 [isolation:isolate]">
       <div className="min-w-0 leading-tight">
-        <Link to="/inicio" className="block whitespace-nowrap"><MelfyBrand /></Link>
+        <Link to="/inicio" className="block whitespace-nowrap">
+          <MelfyBrand />
+        </Link>
         <p className="mt-2 text-xs text-muted-foreground">O seu dinheiro, com clareza.</p>
       </div>
     </div>
   );
 }
 
-function NavList({ collapsed, mobile = false, onNavigate }: { collapsed: boolean; mobile?: boolean; onNavigate: () => void }) {
+function NavList({
+  collapsed,
+  mobile = false,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  mobile?: boolean;
+  onNavigate: () => void;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: isAdmin } = useIsAdmin();
   const { hasAccess, isAdmin: planAdmin } = usePlan();
-  const available = hasAccess || isAdmin || planAdmin
-    ? NAV_GROUPS
-    : NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.to === "/planos" || item.to === "/configuracoes") }));
-  const visible = available.map((group) => ({
-    ...group,
-    items: mobile
-      ? group.label === "Painel"
-        ? group.items.filter((item) => item.to === "/relatorios")
-        : group.label === "Gestão"
-          ? group.items.filter((item) => item.to !== "/contas")
-          : group.items
-      : group.items,
-  })).filter((group) => group.items.length > 0);
+  const available =
+    hasAccess || isAdmin || planAdmin
+      ? NAV_GROUPS
+      : NAV_GROUPS.map((group) => ({
+          ...group,
+          items: group.items.filter(
+            (item) => item.to === "/planos" || item.to === "/configuracoes",
+          ),
+        }));
+  const visible = available
+    .map((group) => ({
+      ...group,
+      items: mobile
+        ? group.label === "Painel"
+          ? group.items.filter((item) => item.to === "/relatorios")
+          : group.label === "Gestão"
+            ? group.items.filter((item) => item.to !== "/contas")
+            : group.items
+        : group.items,
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-3">
       {visible.map((group) => (
         <section key={group.label} className="space-y-1">
-          {!collapsed && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{group.label}</p>}
+          {!collapsed && (
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              {group.label}
+            </p>
+          )}
           <nav className="grid gap-1">
             {group.items.map((item) => {
               const active = pathname.startsWith(item.to);
               return (
-                <Link key={item.to} to={item.to} onClick={onNavigate}
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   title={collapsed ? item.label : undefined}
-                  className={cn("flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
-                    active ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-                    collapsed && "justify-center px-0")}>
+                  className={cn(
+                    "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-accent font-semibold text-accent-foreground"
+                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+                    collapsed && "justify-center px-0",
+                  )}
+                >
                   <item.icon className="size-[18px] shrink-0" />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
@@ -194,12 +245,21 @@ function NavList({ collapsed, mobile = false, onNavigate }: { collapsed: boolean
         </section>
       ))}
       {isAdmin && (
-        <Link to="/admin" onClick={onNavigate} aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+        <Link
+          to="/admin"
+          onClick={onNavigate}
+          aria-current={pathname.startsWith("/admin") ? "page" : undefined}
           title={collapsed ? "Administração" : undefined}
-          className={cn("flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium",
-            pathname.startsWith("/admin") ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-            collapsed && "justify-center px-0")}>
-          <Shield className="size-[18px]" />{!collapsed && "Administração"}
+          className={cn(
+            "flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium",
+            pathname.startsWith("/admin")
+              ? "bg-accent text-accent-foreground"
+              : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          <Shield className="size-[18px]" />
+          {!collapsed && "Administração"}
         </Link>
       )}
     </div>
@@ -255,7 +315,10 @@ function Footer({ collapsed }: { collapsed: boolean }) {
   const hidden = usePrivacy();
 
   const metadata = user?.user_metadata ?? {};
-  const name = ((metadata["display_name"] as string | undefined) ?? (metadata["full_name"] as string | undefined) ?? user?.email?.split("@")[0] ?? "") as string;
+  const name = ((metadata["display_name"] as string | undefined) ??
+    (metadata["full_name"] as string | undefined) ??
+    user?.email?.split("@")[0] ??
+    "") as string;
   const email = user?.email ?? "";
   const initial = (name || email || "?").trim().charAt(0).toUpperCase();
 
@@ -265,11 +328,18 @@ function Footer({ collapsed }: { collapsed: boolean }) {
   }
 
   return (
-    <div className={cn("border-t border-sidebar-border p-3", collapsed && "flex flex-col items-center gap-2")}>
+    <div
+      className={cn(
+        "border-t border-sidebar-border p-3",
+        collapsed && "flex flex-col items-center gap-2",
+      )}
+    >
       {!collapsed ? (
         <>
           <div className="flex items-center gap-3 rounded-2xl border border-sidebar-border bg-background/60 p-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground">{initial}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground">
+              {initial}
+            </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">{name || "Utilizador"}</p>
               <p className="truncate text-[10px] text-muted-foreground">{email}</p>
@@ -291,7 +361,12 @@ function Footer({ collapsed }: { collapsed: boolean }) {
         </>
       ) : (
         <>
-          <span className="grid size-9 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground" title={name || email}>{initial}</span>
+          <span
+            className="grid size-9 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground"
+            title={name || email}
+          >
+            {initial}
+          </span>
           <PrivacyToggle />
           <Button
             variant="ghost"
@@ -305,7 +380,9 @@ function Footer({ collapsed }: { collapsed: boolean }) {
           </Button>
         </>
       )}
-      {!collapsed && hidden && <p className="pt-1 text-center text-[10px] text-muted-foreground">Saldos ocultos</p>}
+      {!collapsed && hidden && (
+        <p className="pt-1 text-center text-[10px] text-muted-foreground">Saldos ocultos</p>
+      )}
     </div>
   );
 }
@@ -366,19 +443,45 @@ function PrivacyToggle({ wide = false }: { wide?: boolean }) {
   );
 }
 
-export function QuickAdd({ compact = false, floating = false }: { compact?: boolean; floating?: boolean }) {
+export function QuickAdd({
+  compact = false,
+  floating = false,
+}: {
+  compact?: boolean;
+  floating?: boolean;
+}) {
   const { openTransaction } = useMovements();
   const { hasAccess, isAdmin, isLoading } = usePlan();
   if (isLoading || (!hasAccess && !isAdmin)) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button aria-label="Nova movimentação" className={floating ? "melfy-fab size-14 rounded-full shadow-xl" : compact ? "gap-1.5" : "w-full gap-2"} size={floating ? "icon" : compact ? "sm" : "default"}>
+        <Button
+          aria-label="Nova movimentação"
+          className={
+            floating
+              ? "melfy-fab size-14 rounded-full shadow-xl"
+              : compact
+                ? "gap-1.5"
+                : "w-full gap-2"
+          }
+          size={floating ? "icon" : compact ? "sm" : "default"}
+        >
           <Plus className={floating ? "size-6" : "size-4"} />
-          {floating ? <span className="sr-only">Nova movimentação</span> : compact ? "Novo" : "Nova movimentação"}
+          {floating ? (
+            <span className="sr-only">Nova movimentação</span>
+          ) : compact ? (
+            "Novo"
+          ) : (
+            "Nova movimentação"
+          )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={compact || floating ? "end" : "start"} side={floating ? "top" : "bottom"} className="w-52">
+      <DropdownMenuContent
+        align={compact || floating ? "end" : "start"}
+        side={floating ? "top" : "bottom"}
+        className="w-52"
+      >
         <DropdownMenuItem onSelect={() => openTransaction("expense")}>
           <ArrowDownLeft className="size-4" /> Nova despesa
         </DropdownMenuItem>
@@ -394,8 +497,14 @@ function AccessBlocked() {
   const navigate = useNavigate();
   const { subscription } = usePlan();
   const suspended = subscription?.status === "suspended";
-  const expired = !!subscription?.expires_at && subscription.expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10);
-  const title = suspended ? "Acesso suspenso" : expired ? "O prazo de acesso terminou" : "A sua conta aguarda autorização";
+  const expired =
+    !!subscription?.expires_at &&
+    subscription.expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const title = suspended
+    ? "Acesso suspenso"
+    : expired
+      ? "O prazo de acesso terminou"
+      : "A sua conta aguarda autorização";
   const description = suspended
     ? "O administrador suspendeu temporariamente o acesso às funcionalidades do Melfy."
     : expired
@@ -403,11 +512,15 @@ function AccessBlocked() {
       : "A sua conta foi criada, mas as funcionalidades só ficam disponíveis depois de o administrador conceder acesso.";
   return (
     <section className="mx-auto mt-8 max-w-xl rounded-2xl border bg-card p-6 text-center sm:p-9">
-      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted"><Shield className="size-7" /></div>
+      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted">
+        <Shield className="size-7" />
+      </div>
       <h1 className="mt-4 text-xl font-bold">{title}</h1>
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Button onClick={() => navigate({ to: "/configuracoes" })} variant="outline">Ver estado da conta</Button>
+        <Button onClick={() => navigate({ to: "/configuracoes" })} variant="outline">
+          Ver estado da conta
+        </Button>
         <Button onClick={() => navigate({ to: "/planos" })}>Ver planos</Button>
       </div>
     </section>

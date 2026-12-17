@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, ExternalLink, RefreshCw, ShieldAlert } from "lucide-react";
+import { Check, Clock, ExternalLink, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useCurrentUser, usePlan } from "@/lib/data";
-import { dateLabel, money } from "@/lib/format";
+import { useActivateFreePlan, useCurrentUser, usePlan } from "@/lib/data";
+import { dateLabel, money, todayISO } from "@/lib/format";
 import { ESCALEPAY_CHECKOUT, PLANS } from "@/lib/plans";
 import { METHOD_LABEL, useMyReceipts, type PaymentReceipt } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -15,30 +15,32 @@ export function ActivationScreen() {
   const { subscription } = usePlan();
   const { data: user } = useCurrentUser();
   const { data: receipts = [], isLoading } = useMyReceipts();
+  const activateFree = useActivateFreePlan();
   const [yearly, setYearly] = useState(false);
   const [checking, setChecking] = useState(false);
 
   const pending = receipts.find((receipt) => receipt.status === "pending");
+  const today = todayISO();
   const suspended = subscription?.status === "suspended";
-  const expired =
-    !!subscription?.expires_at &&
-    subscription.expires_at.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const expired = !!subscription?.expires_at && subscription.expires_at.slice(0, 10) < today;
+  const adminSuspended = suspended && !!subscription?.expires_at && !expired;
+  const canUseFreePlan = !adminSuspended;
 
   const title = pending
     ? "Pagamento em validação"
     : expired
       ? "A sua subscrição expirou"
-      : suspended && subscription?.expires_at
+      : adminSuspended
         ? "Subscrição suspensa"
         : "Ative a sua subscrição Melfy";
 
   const description = pending
     ? "Recebemos o seu pedido anterior e está em validação."
     : expired
-      ? `O acesso terminou em ${dateLabel(subscription!.expires_at!)}. Renove com EscalePay para continuar a usar todas as funcionalidades.`
-      : suspended && subscription?.expires_at
+      ? `O acesso terminou em ${dateLabel(subscription!.expires_at!)}. Renove com a EscalePay ou continue com o plano gratuito.`
+      : adminSuspended
         ? "O acesso às funcionalidades do Melfy está temporariamente suspenso. Pode regularizar a subscrição através da EscalePay."
-        : "Escolha a modalidade abaixo e conclua o pagamento seguro através da EscalePay para ativar o seu acesso.";
+        : "Escolha como pretende continuar no Melfy: pague com a EscalePay ou ative o plano gratuito.";
 
   const checkoutUrl = yearly
     ? ESCALEPAY_CHECKOUT.avancado.yearly
@@ -52,6 +54,17 @@ export function ActivationScreen() {
       toast.info("Estado da subscrição atualizado.");
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function handleUseFreePlan() {
+    try {
+      await activateFree.mutateAsync();
+      toast.success("Plano gratuito ativado. Já pode continuar a usar o Melfy.");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Não foi possível ativar o plano gratuito.";
+      toast.error(message);
     }
   }
 
@@ -148,7 +161,11 @@ export function ActivationScreen() {
             rel="noopener noreferrer"
             className="melfy-sheet-cta flex items-center justify-center gap-2 text-center no-underline"
           >
-            <span>{expired ? "Renovar na EscalePay" : "Pagar com EscalePay"}</span>
+            <span>
+              {expired
+                ? `Renovar ${yearly ? "anual" : "mensal"} na EscalePay`
+                : `Pagar ${yearly ? "anual" : "mensal"} com EscalePay`}
+            </span>
             <ExternalLink className="size-4" />
           </a>
 
@@ -156,7 +173,7 @@ export function ActivationScreen() {
             <Button
               type="button"
               variant="outline"
-              disabled={checking}
+              disabled={checking || activateFree.isPending}
               onClick={refreshStatus}
               className={cn("rounded-full", checking && "opacity-70")}
             >
@@ -169,6 +186,39 @@ export function ActivationScreen() {
           </div>
         </div>
       </div>
+
+      {canUseFreePlan && (
+        <div className="melfy-glass-card space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                3.ª opção · Plano gratuito
+              </p>
+              <h2 className="mt-0.5 text-lg font-extrabold text-foreground">
+                Usar plano gratuito ({PLANS.pessoal.name})
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Continue a usar o Melfy sem custos com até 2 contas financeiras, 3 despesas fixas e
+                registos ilimitados.
+              </p>
+            </div>
+            <span className="melfy-amount shrink-0 text-lg font-extrabold text-foreground">
+              {money(0)}
+            </span>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={activateFree.isPending || checking}
+            onClick={handleUseFreePlan}
+            className="w-full rounded-full"
+          >
+            <Sparkles className="size-4 text-primary" />
+            {activateFree.isPending ? "A ativar plano gratuito…" : "Usar plano gratuito"}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
