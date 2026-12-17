@@ -71,6 +71,13 @@
       "when": 1797480303967,
       "tag": "0009_escalepay_payment_processing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0010_activate_free_plan_rpc",
+      "breakpoints": true
     }
   ]
 }

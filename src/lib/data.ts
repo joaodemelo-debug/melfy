@@ -420,9 +420,7 @@ export function usePlan() {
   });
   const isAdmin = admin.data === true;
   const today = todayISO();
-  // Contas novas (sem subscrição) começam no Free. Uma subscrição Premium expirada
-  // continua a mostrar o ecrã de renovação/continuação no Free.
-  const hasAccess = isAdmin || !sub.data || hasSubscriptionAccess(sub.data, today);
+  const hasAccess = isAdmin || hasSubscriptionAccess(sub.data, today);
   const plan: PlanId = isAdmin ? "avancado" : effectivePlan(sub.data, today);
   return {
     plan,
@@ -473,19 +471,39 @@ export function useActivateFreePlan() {
   return useMutation({
     mutationFn: async () => {
       const user_id = await uid();
-      const { error } = await supabase.rpc("activate_free_plan");
-      if (error) {
-        const { error: upsertError } = await supabase.from("subscriptions").upsert(
-          {
-            user_id,
-            plan: "pessoal",
-            status: "active",
-            expires_at: null,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" },
-        );
-        if (upsertError) throw upsertError;
+      const { error: rpcError } = await supabase.rpc("activate_free_plan");
+      if (!rpcError) return;
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (token) {
+        const res = await fetch("/api/subscriptions/activate-free", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) return;
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(body?.error || "Não foi possível ativar o plano gratuito.");
+        }
+      }
+
+      const { error: upsertError } = await supabase.from("subscriptions").upsert(
+        {
+          user_id,
+          plan: "pessoal",
+          status: "active",
+          expires_at: null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+      if (upsertError) {
+        const message =
+          (typeof rpcError?.message === "string" && rpcError.message) ||
+          (typeof upsertError?.message === "string" && upsertError.message) ||
+          "Não foi possível ativar o plano gratuito.";
+        throw new Error(message);
       }
     },
     onSuccess: async () => {
