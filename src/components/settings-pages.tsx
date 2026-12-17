@@ -160,12 +160,18 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
   const expired = !!subscription?.expires_at && subscription.expires_at.slice(0, 10) < today;
   const adminSuspended =
     subscription?.status === "suspended" && !!subscription?.expires_at && !expired;
-  const canUseFreePlan = !isAdmin && !hasAccess && !adminSuspended;
+  const isFreeRowActive =
+    subscription?.plan === "pessoal" && subscription?.status === "active" && !expired;
+  const canUseFreePlan = !adminSuspended && (!hasAccess || !isFreeRowActive);
 
   async function handleUseFreePlan() {
     try {
       await activateFree.mutateAsync();
-      toast.success("Plano gratuito ativado. Já pode continuar a usar o Melfy.");
+      toast.success(
+        isAdmin
+          ? "Subscrição definida para o plano gratuito (a conta mantém acesso de administrador)."
+          : "Plano gratuito ativado. Já pode continuar a usar o Melfy.",
+      );
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Não foi possível ativar o plano gratuito.";
