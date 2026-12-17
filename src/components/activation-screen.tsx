@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCurrentUser, usePlan } from "@/lib/data";
 import { money } from "@/lib/format";
-import { PAYMENT, PLAN_IDS, PLANS, type PlanId } from "@/lib/plans";
+import { ESCALEPAY_CHECKOUT, PAYMENT, PLAN_IDS, PLANS, type PlanId } from "@/lib/plans";
 import {
   ACCEPTED_RECEIPT_TYPES,
   MAX_RECEIPT_BYTES,
@@ -84,7 +84,7 @@ export function ActivationScreen() {
     : suspended && subscription?.expires_at
       ? "O administrador suspendeu temporariamente o acesso às funcionalidades do Melfy."
       : expired
-        ? "O período autorizado terminou. Contacte o administrador para renovar o acesso."
+        ? "O período da sua subscrição terminou. Escolha uma modalidade para renovar através do checkout seguro da EscalePay."
         : "A sua conta está criada, mas as funcionalidades ficam bloqueadas até o administrador confirmar o pagamento. Pague e envie os dados abaixo para validação.";
 
   return (
@@ -104,15 +104,53 @@ export function ActivationScreen() {
       ) : (
         <>
           {rejected && <RejectedNotice receipt={rejected} />}
-          <ActivationForm
-            initialPlan={
-              subscription?.plan === "avancado" || subscription?.plan === "casa" ? "avancado" : "pessoal"
-            }
-            email={user?.email ?? ""}
-          />
+          {expired ? (
+            <ExpiredRenewal email={user?.email ?? ""} />
+          ) : (
+            <ActivationForm
+              initialPlan={
+                subscription?.plan === "avancado" || subscription?.plan === "casa" ? "avancado" : "pessoal"
+              }
+              email={user?.email ?? ""}
+            />
+          )}
         </>
       )}
     </section>
+  );
+}
+
+
+function ExpiredRenewal({ email }: { email: string }) {
+  return (
+    <div className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
+      <div>
+        <h2 className="font-semibold">Renovar Melfy Avançado</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Seleccione o período e conclua o pagamento na EscalePay. Utilize o mesmo email da sua conta Melfy.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col rounded-xl border bg-muted/30 p-4">
+          <p className="text-sm text-muted-foreground">Avançado Mensal</p>
+          <p className="tnum mt-1 text-2xl font-bold">{money(PLANS.avancado.price)}<span className="text-sm font-normal text-muted-foreground"> / mês</span></p>
+          <Button asChild className="mt-4 w-full">
+            <a href={ESCALEPAY_CHECKOUT.avancado.monthly} target="_blank" rel="noopener noreferrer">Pagar mensalmente</a>
+          </Button>
+        </div>
+        <div className="flex flex-col rounded-xl border border-primary/50 bg-primary/5 p-4">
+          <p className="text-sm text-muted-foreground">Avançado Anual</p>
+          <p className="tnum mt-1 text-2xl font-bold">{money(PLANS.avancado.yearly)}<span className="text-sm font-normal text-muted-foreground"> / ano</span></p>
+          <Button asChild className="mt-4 w-full">
+            <a href={ESCALEPAY_CHECKOUT.avancado.yearly} target="_blank" rel="noopener noreferrer">Pagar anualmente</a>
+          </Button>
+        </div>
+      </div>
+      {email && <p className="text-xs text-muted-foreground">Conta Melfy: <strong className="font-medium text-foreground">{email}</strong></p>}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        O acesso será reactivado automaticamente depois de o Melfy receber e validar a confirmação do pagamento. Não envie comprovativos por este ecrã.
+      </p>
+    </div>
   );
 }
 
