@@ -17,21 +17,21 @@ export function PublicShell({ children }: { children: ReactNode }) {
             <Link
               to="/"
               activeProps={{ className: "text-primary" }}
-              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
             >
               Início
             </Link>
             <Link
               to="/funcionalidades"
               activeProps={{ className: "text-primary" }}
-              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
             >
               Funcionalidades
             </Link>
             <Link
               to="/precos"
               activeProps={{ className: "text-primary" }}
-              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
             >
               Planos
             </Link>
@@ -39,7 +39,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
               to="/auth"
               search={{ mode: "signin", plan: undefined }}
               activeProps={{ className: "text-primary" }}
-              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
             >
               Entrar
             </Link>
@@ -49,8 +49,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
               asChild
               className="hidden shrink-0 whitespace-nowrap rounded-full bg-[#f4f7f1] px-5 text-sm font-bold text-[#071f11] hover:bg-white sm:inline-flex"
             >
-              <Link to="/precos">
-                Começar agora <ArrowUpRight className="size-4" />
+              <Link to="/auth" search={{ mode: "signup", plan: "pessoal" }}>
+                Começar grátis <ArrowUpRight className="size-4" />
               </Link>
             </Button>
             <Button
@@ -100,7 +100,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
               <MelfyBrand />
             </Link>
             <p className="mt-3 text-sm text-muted-foreground">
-              Mais clareza para o seu dinheiro em Moçambique.
+              Controlo financeiro pessoal em meticais para Moçambique.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-sm text-muted-foreground">
