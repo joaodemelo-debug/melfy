@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Clock, ExternalLink, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { METHOD_LABEL, useMyReceipts, type PaymentReceipt } from "@/lib/payments
 import { cn } from "@/lib/utils";
 
 export function ActivationScreen() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { subscription } = usePlan();
   const { data: user } = useCurrentUser();
@@ -61,6 +62,7 @@ export function ActivationScreen() {
     try {
       await activateFree.mutateAsync();
       toast.success("Plano gratuito ativado. Já pode continuar a usar o Melfy.");
+      navigate({ to: "/inicio" });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Não foi possível ativar o plano gratuito.";
