@@ -340,6 +340,152 @@ export type Database = {
         }
         Relationships: []
       }
+      melfy_connect_devices: {
+        Row: {
+          created_at: string
+          device_name: string
+          id: string
+          last_seen_at: string | null
+          platform: string
+          revoked_at: string | null
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device_name: string
+          id?: string
+          last_seen_at?: string | null
+          platform: string
+          revoked_at?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string
+          id?: string
+          last_seen_at?: string | null
+          platform?: string
+          revoked_at?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      melfy_connect_messages: {
+        Row: {
+          device_id: string
+          encrypted_raw_message: string
+          error_message: string | null
+          id: string
+          message_hash: string
+          occurred_at: string | null
+          parsed_payload: Json | null
+          provider: string
+          received_at: string
+          reference: string | null
+          status: string
+          sync_id: string | null
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          encrypted_raw_message: string
+          error_message?: string | null
+          id?: string
+          message_hash: string
+          occurred_at?: string | null
+          parsed_payload?: Json | null
+          provider?: string
+          received_at?: string
+          reference?: string | null
+          status?: string
+          sync_id?: string | null
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          device_id?: string
+          encrypted_raw_message?: string
+          error_message?: string | null
+          id?: string
+          message_hash?: string
+          occurred_at?: string | null
+          parsed_payload?: Json | null
+          provider?: string
+          received_at?: string
+          reference?: string | null
+          status?: string
+          sync_id?: string | null
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "melfy_connect_messages_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "melfy_connect_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "melfy_connect_messages_sync_id_fkey"
+            columns: ["sync_id"]
+            isOneToOne: false
+            referencedRelation: "melfy_connect_syncs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      melfy_connect_syncs: {
+        Row: {
+          completed_at: string | null
+          device_id: string
+          failed_count: number
+          id: string
+          ignored_count: number
+          processed_count: number
+          received_count: number
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          device_id: string
+          failed_count?: number
+          id?: string
+          ignored_count?: number
+          processed_count?: number
+          received_count?: number
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          device_id?: string
+          failed_count?: number
+          id?: string
+          ignored_count?: number
+          processed_count?: number
+          received_count?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "melfy_connect_syncs_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "melfy_connect_devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_deliveries: {
         Row: {
           id: string
@@ -649,6 +795,12 @@ export type Database = {
           is_demo: boolean
           method: string | null
           notes: string | null
+          source_balance: number | null
+          source_fee: number | null
+          source_message_id: string | null
+          source_provider: string | null
+          source_reference: string | null
+          sync_status: string | null
           transfer_group: string | null
           tx_date: string
           type: string
@@ -669,6 +821,12 @@ export type Database = {
           is_demo?: boolean
           method?: string | null
           notes?: string | null
+          source_balance?: number | null
+          source_fee?: number | null
+          source_message_id?: string | null
+          source_provider?: string | null
+          source_reference?: string | null
+          sync_status?: string | null
           transfer_group?: string | null
           tx_date?: string
           type: string
@@ -688,6 +846,12 @@ export type Database = {
           is_demo?: boolean
           method?: string | null
           notes?: string | null
+          source_balance?: number | null
+          source_fee?: number | null
+          source_message_id?: string | null
+          source_provider?: string | null
+          source_reference?: string | null
+          sync_status?: string | null
           transfer_group?: string | null
           tx_date?: string
           type?: string
@@ -714,6 +878,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_source_message_id_fkey"
+            columns: ["source_message_id"]
+            isOneToOne: false
+            referencedRelation: "melfy_connect_messages"
             referencedColumns: ["id"]
           },
         ]
@@ -756,6 +927,16 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      process_escalepay_payment: {
+        Args: {
+          _billing_cycle: string
+          _email: string
+          _event_id: string
+          _note?: string
+          _provider_ref: string
+        }
+        Returns: Json
       }
       reject_payment_receipt: {
         Args: { _reason: string; _receipt_id: string }
