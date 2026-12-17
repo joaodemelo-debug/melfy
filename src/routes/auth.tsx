@@ -64,7 +64,7 @@ function AuthPage() {
           password,
           options: {
             emailRedirectTo: window.location.origin,
-            data: { display_name: name.trim() || email.split("@")[0], requested_plan: search.plan ?? "pessoal" },
+            data: { display_name: name.trim() || email.split("@")[0], requested_plan: "pessoal" },
           },
         });
         if (error) throw error;
@@ -151,7 +151,7 @@ function AuthPage() {
             Controle as suas entradas, despesas e empréstimos.
           </p>
         </div>
-        {search.plan && mode === "signup" && <p className="mb-5 rounded-lg border bg-accent p-3 text-center text-sm">Plano escolhido: <strong>{PLANS[search.plan].name}</strong> · activado após confirmação do pagamento.</p>}
+        {search.plan && mode === "signup" && <p className="mb-5 rounded-lg border bg-accent p-3 text-center text-sm">A sua conta começa no plano Free. Depois de criar a conta, poderá subscrever o Avançado através da EscalePay.</p>}
 
         {checkEmail ? (
           <div className="rounded-xl border bg-card p-6 text-center text-sm">
