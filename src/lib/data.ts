@@ -420,7 +420,9 @@ export function usePlan() {
   });
   const isAdmin = admin.data === true;
   const today = todayISO();
-  const hasAccess = isAdmin || hasSubscriptionAccess(sub.data, today);
+  // Contas novas (sem subscrição) começam no Free. Uma subscrição Premium expirada
+  // continua a mostrar o ecrã de renovação/continuação no Free.
+  const hasAccess = isAdmin || !sub.data || hasSubscriptionAccess(sub.data, today);
   const plan: PlanId = isAdmin ? "avancado" : effectivePlan(sub.data, today);
   return {
     plan,
@@ -483,7 +485,7 @@ export function useActivateFreePlan() {
           },
           { onConflict: "user_id" },
         );
-        if (upsertError) throw error;
+        if (upsertError) throw upsertError;
       }
     },
     onSuccess: async () => {
