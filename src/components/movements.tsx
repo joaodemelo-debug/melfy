@@ -1,5 +1,6 @@
 import { UpgradeButton } from "@/components/upgrade-notice";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Camera, ChevronDown, Plus, X } from "lucide-react";
+import { ArrowLeftRight, Camera, ChevronDown, Plus, X } from "lucide-react";
 import { todayISO, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import {
@@ -33,11 +34,13 @@ import {
   useTransactions,
   useLoanPayments,
   usePlan,
+  useTransfer,
   uploadReceipt,
   type Transaction,
 } from "@/lib/data";
+import { cn } from "@/lib/utils";
 
-type TxType = "income" | "expense";
+type TxType = "income" | "expense" | "transfer";
 
 type Ctx = {
   openTransaction: (type?: TxType, tx?: Transaction) => void;
@@ -93,12 +96,15 @@ function TransactionSheet({
   const { data: accounts = [] } = useAccounts();
   const { data: transactions = [] } = useTransactions();
   const { data: loanPayments = [] } = useLoanPayments();
+  const { can } = usePlan();
   const hidden = usePrivacy();
   const save = useSaveTransaction();
+  const transfer = useTransfer();
   const saveCategory = useSaveCategory();
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const tx = state.tx;
+  const isEditing = Boolean(tx);
 
   const balances = useMemo(
     () => accountBalances(accounts, transactions, loanPayments),
@@ -114,25 +120,81 @@ function TransactionSheet({
   const [date, setDate] = useState(tx?.tx_date ?? todayISO());
   const [categoryId, setCategoryId] = useState(tx?.category_id ?? NONE);
   const [accountId, setAccountId] = useState(tx?.account_id ?? accounts[0]?.id ?? NONE);
+  const [fromAccountId, setFromAccountId] = useState(accounts[0]?.id ?? "");
+  const [toAccountId, setToAccountId] = useState(accounts[1]?.id ?? "");
   const [notes, setNotes] = useState(tx?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [showExtras, setShowExtras] = useState(Boolean(tx?.notes || tx?.image_path));
   const [uploading, setUploading] = useState(false);
 
-  const options = categories.filter((c) => c.kind === type);
+  const resolvedFromId = accounts.some((a) => a.id === fromAccountId)
+    ? fromAccountId
+    : (accounts[0]?.id ?? "");
+  const resolvedToId = accounts.some((a) => a.id === toAccountId)
+    ? toAccountId
+    : (accounts.find((a) => a.id !== resolvedFromId)?.id ?? "");
+
+  const categoryKind: "expense" | "income" = type === "income" ? "income" : "expense";
+  const options = categories.filter((c) => c.kind === categoryKind);
 
   function switchType(nextType: TxType) {
     if (nextType === type) return;
+    if (isEditing && nextType === "transfer") return;
     setType(nextType);
-    const currentCat = categories.find((c) => c.id === categoryId);
-    if (currentCat && currentCat.kind !== nextType) {
-      setCategoryId(NONE);
+    if (nextType === "expense" || nextType === "income") {
+      const currentCat = categories.find((c) => c.id === categoryId);
+      if (currentCat && currentCat.kind !== nextType) {
+        setCategoryId(NONE);
+      }
     }
+  }
+
+  function handleFromChange(nextFrom: string) {
+    if (nextFrom === resolvedToId) {
+      setToAccountId(resolvedFromId);
+    }
+    setFromAccountId(nextFrom);
+  }
+
+  function handleToChange(nextTo: string) {
+    if (nextTo === resolvedFromId) {
+      setFromAccountId(resolvedToId);
+    }
+    setToAccountId(nextTo);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const value = Number(amount.replace(",", "."));
+
+    if (type === "transfer") {
+      if (!can("transfers")) return;
+      if (!resolvedFromId || !resolvedToId || resolvedFromId === resolvedToId) {
+        toast.error("Escolha duas contas diferentes.");
+        return;
+      }
+      if (!Number.isFinite(value) || value <= 0) {
+        toast.error("Indique um valor válido.");
+        return;
+      }
+      const fromName = accounts.find((a) => a.id === resolvedFromId)?.name ?? "";
+      const toName = accounts.find((a) => a.id === resolvedToId)?.name ?? "";
+      try {
+        await transfer.mutateAsync({
+          from: resolvedFromId,
+          to: resolvedToId,
+          amount: value,
+          date,
+          description: description.trim() || `Transferência ${fromName} → ${toName}`,
+        });
+        toast.success("Transferência registada.");
+        onClose();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Não foi possível transferir.");
+      }
+      return;
+    }
+
     if (!Number.isFinite(value) || value <= 0) {
       toast.error("Indique um valor válido.");
       return;
@@ -172,10 +234,14 @@ function TransactionSheet({
           <DrawerHeader className="flex flex-row items-center justify-between gap-3 px-0 pb-3 pt-3 text-left">
             <div>
               <DrawerTitle className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
-                {tx ? "Editar operação" : "Registar operação"}
+                {tx
+                  ? "Editar operação"
+                  : type === "transfer"
+                    ? "Transferir entre contas"
+                    : "Registar operação"}
               </DrawerTitle>
               <DrawerDescription className="sr-only">
-                Escolha despesa ou entrada e preencha valor, descrição, categoria e conta.
+                Escolha despesa, entrada ou transferência e preencha os dados da operação.
               </DrawerDescription>
             </div>
             <DrawerClose asChild>
@@ -191,7 +257,10 @@ function TransactionSheet({
 
           <form onSubmit={submit} className="space-y-3.5 overflow-y-auto pb-1">
             <div
-              className="melfy-segmented grid w-full grid-cols-2"
+              className={cn(
+                "melfy-segmented !grid w-full",
+                isEditing ? "grid-cols-2" : "grid-cols-3",
+              )}
               role="tablist"
               aria-label="Tipo de operação"
             >
@@ -201,7 +270,7 @@ function TransactionSheet({
                 aria-selected={type === "expense"}
                 data-active={type === "expense" ? "true" : undefined}
                 onClick={() => switchType("expense")}
-                className="melfy-segmented-btn cursor-pointer text-center"
+                className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
               >
                 Despesa
               </button>
@@ -211,152 +280,326 @@ function TransactionSheet({
                 aria-selected={type === "income"}
                 data-active={type === "income" ? "true" : undefined}
                 onClick={() => switchType("income")}
-                className="melfy-segmented-btn cursor-pointer text-center"
+                className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
               >
                 Entrada
               </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="tx-description" className="text-xs font-semibold text-foreground/90">
-                Descrição
-              </Label>
-              <input
-                id="tx-description"
-                value={description}
-                maxLength={120}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={
-                  type === "expense"
-                    ? "Ex: Supermercado, Baza, Recarga..."
-                    : "Ex: Salário, Venda, Freelance..."
-                }
-                className="melfy-input !rounded-2xl"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="tx-amount" className="text-xs font-semibold text-foreground/90">
-                  Valor (MZN)
-                </Label>
-                <input
-                  id="tx-amount"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="250"
-                  className="melfy-input melfy-amount !rounded-2xl font-bold"
-                />
-              </div>
-
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <Label htmlFor="tx-category" className="text-xs font-semibold text-foreground/90">
-                    Categoria
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewCategoryName("");
-                      setCategoryDialogOpen(true);
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
-                  >
-                    <Plus className="size-3" /> Nova
-                  </button>
-                </div>
-                <select
-                  id="tx-category"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="melfy-select !rounded-2xl"
+              {!isEditing && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={type === "transfer"}
+                  data-active={type === "transfer" ? "true" : undefined}
+                  onClick={() => switchType("transfer")}
+                  className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
                 >
-                  <option value={NONE}>Sem categoria</option>
-                  {options.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="tx-account" className="text-xs font-semibold text-foreground/90">
-                Conta
-              </Label>
-              <select
-                id="tx-account"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="melfy-select !rounded-2xl"
-              >
-                <option value={NONE}>
-                  {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
-                </option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowExtras((v) => !v)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                <ChevronDown
-                  className={`size-3.5 transition-transform ${showExtras ? "rotate-180" : ""}`}
-                />
-                <span>
-                  Data ({date}) e comprovativo {showExtras ? "· ocultar" : "· opcional"}
-                </span>
-              </button>
-
-              {showExtras && (
-                <div className="mt-2.5 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] p-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="tx-date" className="text-xs font-semibold">
-                      Data
-                    </Label>
-                    <input
-                      id="tx-date"
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="melfy-input !rounded-xl"
-                    />
-                  </div>
-                  <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
-                  <div className="space-y-1">
-                    <Label htmlFor="tx-notes" className="text-xs font-semibold">
-                      Observação
-                    </Label>
-                    <Textarea
-                      id="tx-notes"
-                      className="min-h-10 resize-none border-[var(--border-hairline)] bg-background/40"
-                      value={notes}
-                      maxLength={500}
-                      rows={2}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Detalhes adicionais…"
-                    />
-                  </div>
-                </div>
+                  Transferência
+                </button>
               )}
             </div>
 
-            <button
-              type="submit"
-              disabled={save.isPending || uploading}
-              className="melfy-sheet-cta cursor-pointer"
-            >
-              {uploading ? "A guardar…" : tx ? "Guardar alterações" : "Registar operação"}
-            </button>
+            {type === "transfer" ? (
+              !can("transfers") ? (
+                <div className="space-y-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--surface-control)] p-4 text-center">
+                  <p className="text-sm font-semibold text-foreground">
+                    Transferências entre contas
+                  </p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Movimente saldos entre carteiras, bancos e cartões sem contar como entrada nem
+                    como despesa. Disponível no plano Avançado.
+                  </p>
+                  <UpgradeButton size="sm" variant="outline">
+                    Ver plano Avançado
+                  </UpgradeButton>
+                </div>
+              ) : accounts.length < 2 ? (
+                <div className="space-y-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--surface-control)] p-4 text-center">
+                  <p className="text-sm font-semibold text-foreground">
+                    Precisa de pelo menos 2 contas
+                  </p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Adicione mais uma conta ou cartão para transferir saldo entre eles.
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="rounded-xl">
+                    <Link to="/contas" onClick={onClose}>
+                      Gerir contas e cartões
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2.5">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="tx-transfer-from"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        De (origem)
+                      </Label>
+                      <select
+                        id="tx-transfer-from"
+                        value={resolvedFromId}
+                        onChange={(e) => handleFromChange(e.target.value)}
+                        className="melfy-select !rounded-2xl"
+                      >
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFromAccountId(resolvedToId);
+                          setToAccountId(resolvedFromId);
+                        }}
+                        aria-label="Trocar conta de origem e destino"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-control)] px-3 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <ArrowLeftRight className="size-3.5" /> Trocar contas
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="tx-transfer-to"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        Para (destino)
+                      </Label>
+                      <select
+                        id="tx-transfer-to"
+                        value={resolvedToId}
+                        onChange={(e) => handleToChange(e.target.value)}
+                        className="melfy-select !rounded-2xl"
+                      >
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="min-w-0 space-y-1.5">
+                      <Label
+                        htmlFor="tx-transfer-amount"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        Valor (MZN)
+                      </Label>
+                      <input
+                        id="tx-transfer-amount"
+                        inputMode="decimal"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        placeholder="500"
+                        className="melfy-input melfy-amount !rounded-2xl font-bold"
+                      />
+                    </div>
+
+                    <div className="min-w-0 space-y-1.5">
+                      <Label
+                        htmlFor="tx-transfer-date"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        Data
+                      </Label>
+                      <input
+                        id="tx-transfer-date"
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className="melfy-input !rounded-2xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="tx-transfer-description"
+                      className="text-xs font-semibold text-foreground/90"
+                    >
+                      Descrição (opcional)
+                    </Label>
+                    <input
+                      id="tx-transfer-description"
+                      value={description}
+                      maxLength={120}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Ex: Reforço M-Pesa, Levantamento..."
+                      className="melfy-input !rounded-2xl"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Não conta como entrada nem como despesa nos relatórios.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={transfer.isPending}
+                    className="melfy-sheet-cta cursor-pointer"
+                  >
+                    {transfer.isPending ? "A transferir…" : "Registar transferência"}
+                  </button>
+                </>
+              )
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="tx-description"
+                    className="text-xs font-semibold text-foreground/90"
+                  >
+                    Descrição
+                  </Label>
+                  <input
+                    id="tx-description"
+                    value={description}
+                    maxLength={120}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder={
+                      type === "expense"
+                        ? "Ex: Supermercado, Baza, Recarga..."
+                        : "Ex: Salário, Venda, Freelance..."
+                    }
+                    className="melfy-input !rounded-2xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="tx-amount" className="text-xs font-semibold text-foreground/90">
+                      Valor (MZN)
+                    </Label>
+                    <input
+                      id="tx-amount"
+                      inputMode="decimal"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="250"
+                      className="melfy-input melfy-amount !rounded-2xl font-bold"
+                    />
+                  </div>
+
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <Label
+                        htmlFor="tx-category"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        Categoria
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCategoryName("");
+                          setCategoryDialogOpen(true);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        <Plus className="size-3" /> Nova
+                      </button>
+                    </div>
+                    <select
+                      id="tx-category"
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="melfy-select !rounded-2xl"
+                    >
+                      <option value={NONE}>Sem categoria</option>
+                      {options.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="tx-account" className="text-xs font-semibold text-foreground/90">
+                    Conta
+                  </Label>
+                  <select
+                    id="tx-account"
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    className="melfy-select !rounded-2xl"
+                  >
+                    <option value={NONE}>
+                      {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
+                    </option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowExtras((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <ChevronDown
+                      className={`size-3.5 transition-transform ${showExtras ? "rotate-180" : ""}`}
+                    />
+                    <span>
+                      Data ({date}) e comprovativo {showExtras ? "· ocultar" : "· opcional"}
+                    </span>
+                  </button>
+
+                  {showExtras && (
+                    <div className="mt-2.5 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] p-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="tx-date" className="text-xs font-semibold">
+                          Data
+                        </Label>
+                        <input
+                          id="tx-date"
+                          type="date"
+                          value={date}
+                          onChange={(e) => setDate(e.target.value)}
+                          className="melfy-input !rounded-xl"
+                        />
+                      </div>
+                      <PhotoPicker file={file} onFile={setFile} existing={tx?.image_path} />
+                      <div className="space-y-1">
+                        <Label htmlFor="tx-notes" className="text-xs font-semibold">
+                          Observação
+                        </Label>
+                        <Textarea
+                          id="tx-notes"
+                          className="min-h-10 resize-none border-[var(--border-hairline)] bg-background/40"
+                          value={notes}
+                          maxLength={500}
+                          rows={2}
+                          onChange={(e) => setNotes(e.target.value)}
+                          placeholder="Detalhes adicionais…"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={save.isPending || uploading}
+                  className="melfy-sheet-cta cursor-pointer"
+                >
+                  {uploading ? "A guardar…" : tx ? "Guardar alterações" : "Registar operação"}
+                </button>
+              </>
+            )}
           </form>
         </DrawerContent>
       </Drawer>
@@ -365,7 +608,7 @@ function TransactionSheet({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              Nova categoria de {type === "expense" ? "despesa" : "entrada"}
+              Nova categoria de {categoryKind === "expense" ? "despesa" : "entrada"}
             </DialogTitle>
             <DialogDescription>
               A categoria ficará disponível nesta operação e na página Categorias.
@@ -380,7 +623,7 @@ function TransactionSheet({
               if (
                 categories.some(
                   (category) =>
-                    category.kind === type &&
+                    category.kind === categoryKind &&
                     category.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
                 )
               ) {
@@ -388,7 +631,10 @@ function TransactionSheet({
                 return;
               }
               try {
-                const createdCategoryId = await saveCategory.mutateAsync({ name, kind: type });
+                const createdCategoryId = await saveCategory.mutateAsync({
+                  name,
+                  kind: categoryKind,
+                });
                 setCategoryId(createdCategoryId);
                 toast.success("Categoria criada e selecionada.");
                 setCategoryDialogOpen(false);
@@ -406,7 +652,7 @@ function TransactionSheet({
                 maxLength={60}
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder={type === "expense" ? "Ex.: Saúde" : "Ex.: Comissão"}
+                placeholder={categoryKind === "expense" ? "Ex.: Saúde" : "Ex.: Comissão"}
               />
             </div>
             <DialogFooter>

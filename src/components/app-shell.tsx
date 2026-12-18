@@ -501,6 +501,9 @@ export function QuickAdd({
         <DropdownMenuItem onSelect={() => openTransaction("income")}>
           <ArrowUpRight className="size-4" /> Nova receita
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => openTransaction("transfer")}>
+          <ArrowLeftRight className="size-4" /> Nova transferência
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
