@@ -1,5 +1,14 @@
 import { UpgradeButton } from "@/components/upgrade-notice";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -85,6 +94,65 @@ export function MovementsProvider({ children }: { children: ReactNode }) {
 
 const NONE = "__none__";
 
+function useSheetViewport(open: boolean): {
+  keyboardOpen: boolean;
+  style: CSSProperties | undefined;
+} {
+  const [viewport, setViewport] = useState<{
+    keyboardOpen: boolean;
+    style: CSSProperties | undefined;
+  }>({ keyboardOpen: false, style: undefined });
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined") {
+      setViewport({ keyboardOpen: false, style: undefined });
+      return;
+    }
+
+    const update = () => {
+      const vp = window.visualViewport;
+      if (!vp) {
+        setViewport({ keyboardOpen: false, style: undefined });
+        return;
+      }
+      const layoutHeight = window.innerHeight;
+      const keyboardOffset = Math.max(0, Math.round(layoutHeight - vp.height - vp.offsetTop));
+      const keyboardOpen = layoutHeight - vp.height > 100 || keyboardOffset > 40 || vp.height < 540;
+      const maxHeight = Math.max(240, Math.floor(vp.height - (keyboardOpen ? 10 : 20)));
+
+      setViewport({
+        keyboardOpen,
+        style: {
+          bottom: keyboardOffset > 0 ? `${keyboardOffset}px` : undefined,
+          maxHeight: `${maxHeight}px`,
+        },
+      });
+    };
+
+    update();
+    const vp = window.visualViewport;
+    vp?.addEventListener("resize", update);
+    vp?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      vp?.removeEventListener("resize", update);
+      vp?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [open]);
+
+  return viewport;
+}
+
+function handleFormFocusCapture(event: FocusEvent<HTMLFormElement>) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (!["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+  window.setTimeout(() => {
+    target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, 120);
+}
+
 function TransactionSheet({
   state,
   onClose,
@@ -105,6 +173,7 @@ function TransactionSheet({
   const [newCategoryName, setNewCategoryName] = useState("");
   const tx = state.tx;
   const isEditing = Boolean(tx);
+  const sheetViewport = useSheetViewport(state.open);
 
   const balances = useMemo(
     () => accountBalances(accounts, transactions, loanPayments),
@@ -226,12 +295,23 @@ function TransactionSheet({
 
   return (
     <>
-      <Drawer open={state.open} onOpenChange={(o) => !o && onClose()} shouldScaleBackground={false}>
+      <Drawer
+        open={state.open}
+        onOpenChange={(o) => !o && onClose()}
+        shouldScaleBackground={false}
+        repositionInputs={false}
+      >
         <DrawerContent
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="melfy-sheet-surface mx-auto max-h-[90dvh] w-full max-w-md px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pt-0 backdrop-blur-2xl [&>div:first-child]:mt-2.5 [&>div:first-child]:h-1 [&>div:first-child]:w-10 [&>div:first-child]:bg-white/15"
+          style={sheetViewport.style}
+          className={cn(
+            "melfy-sheet-surface mx-auto !mt-0 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden px-5 pt-0 backdrop-blur-2xl [&>div:first-child]:mt-2.5 [&>div:first-child]:h-1 [&>div:first-child]:w-10 [&>div:first-child]:shrink-0 [&>div:first-child]:bg-white/15",
+            sheetViewport.keyboardOpen
+              ? "pb-3"
+              : "pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]",
+          )}
         >
-          <DrawerHeader className="flex flex-row items-center justify-between gap-3 px-0 pb-3 pt-3 text-left">
+          <DrawerHeader className="flex shrink-0 flex-row items-center justify-between gap-3 px-0 pb-2.5 pt-2.5 text-left">
             <div>
               <DrawerTitle className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
                 {tx
@@ -255,49 +335,53 @@ function TransactionSheet({
             </DrawerClose>
           </DrawerHeader>
 
-          <form onSubmit={submit} className="space-y-3.5 overflow-y-auto pb-1">
-            <div
-              className={cn(
-                "melfy-segmented !grid w-full",
-                isEditing ? "grid-cols-2" : "grid-cols-3",
-              )}
-              role="tablist"
-              aria-label="Tipo de operação"
+          <div
+            className={cn(
+              "melfy-segmented !grid w-full shrink-0",
+              isEditing ? "grid-cols-2" : "grid-cols-3",
+            )}
+            role="tablist"
+            aria-label="Tipo de operação"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={type === "expense"}
+              data-active={type === "expense" ? "true" : undefined}
+              onClick={() => switchType("expense")}
+              className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
             >
+              Despesa
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={type === "income"}
+              data-active={type === "income" ? "true" : undefined}
+              onClick={() => switchType("income")}
+              className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
+            >
+              Entrada
+            </button>
+            {!isEditing && (
               <button
                 type="button"
                 role="tab"
-                aria-selected={type === "expense"}
-                data-active={type === "expense" ? "true" : undefined}
-                onClick={() => switchType("expense")}
+                aria-selected={type === "transfer"}
+                data-active={type === "transfer" ? "true" : undefined}
+                onClick={() => switchType("transfer")}
                 className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
               >
-                Despesa
+                Transferência
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={type === "income"}
-                data-active={type === "income" ? "true" : undefined}
-                onClick={() => switchType("income")}
-                className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
-              >
-                Entrada
-              </button>
-              {!isEditing && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={type === "transfer"}
-                  data-active={type === "transfer" ? "true" : undefined}
-                  onClick={() => switchType("transfer")}
-                  className="melfy-segmented-btn cursor-pointer !px-2 text-center text-xs sm:text-[13px]"
-                >
-                  Transferência
-                </button>
-              )}
-            </div>
+            )}
+          </div>
 
+          <form
+            onSubmit={submit}
+            onFocusCapture={handleFormFocusCapture}
+            className="mt-3 min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain pb-1"
+          >
             {type === "transfer" ? (
               !can("transfers") ? (
                 <div className="space-y-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--surface-control)] p-4 text-center">
