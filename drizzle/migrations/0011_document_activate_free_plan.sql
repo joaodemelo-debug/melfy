@@ -1,0 +1,1 @@
+comment on function public.activate_free_plan() is 'Lets the signed-in user switch their own subscription to the active Free plan; admin suspensions with a future end date are respected.';

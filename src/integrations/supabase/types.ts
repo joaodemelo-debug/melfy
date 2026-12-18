@@ -916,6 +916,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_free_plan: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          expires_at: string | null
+          id: string
+          plan: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       approve_payment_receipt: {
         Args: { _receipt_id: string }
         Returns: string
