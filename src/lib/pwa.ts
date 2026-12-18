@@ -5,7 +5,7 @@ export interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-function detectStandalone(): boolean {
+export function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -13,13 +13,19 @@ function detectStandalone(): boolean {
   );
 }
 
-function detectIOS(): boolean {
+export function detectIOS(): boolean {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
   return (
     /iPhone|iPad|iPod/i.test(ua) ||
     (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1)
   );
+}
+
+export function detectIOSNonSafari(): boolean {
+  if (typeof window === "undefined" || !detectIOS()) return false;
+  const ua = window.navigator.userAgent;
+  return /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|Instagram|FBAN|FBAV|WhatsApp/i.test(ua);
 }
 
 export function usePWAInstall() {

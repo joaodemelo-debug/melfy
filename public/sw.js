@@ -1,5 +1,5 @@
 /* Melfy PWA & Web Push service worker */
-const STATIC_CACHE = "melfy-static-v2";
+const STATIC_CACHE = "melfy-static-v3";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.svg",
@@ -66,24 +66,43 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { body: event.data?.text() || "" };
+    try {
+      payload = { body: event.data ? event.data.text() : "" };
+    } catch {
+      payload = {};
+    }
   }
-  const title = payload.title || "Melfy";
+
+  const title =
+    typeof payload.title === "string" && payload.title.trim() ? payload.title.trim() : "Melfy";
+  const body =
+    typeof payload.body === "string" && payload.body.trim()
+      ? payload.body.trim()
+      : "Tem uma atualização importante nas suas finanças.";
+  const rawUrl = typeof payload.url === "string" && payload.url ? payload.url : "/inicio";
+  const safeUrl = rawUrl.startsWith("/") ? rawUrl : "/inicio";
+  const iconUrl = new URL("/pwa-192x192.png", self.location.origin).href;
+
+  // Always show a visible notification on push — iOS Safari revokes permission after silent pushes.
   const options = {
-    body: payload.body || "Tem uma atualização importante nas suas finanças.",
-    icon: "/pwa-192x192.png",
-    badge: "/pwa-192x192.png",
-    vibrate: [100, 50, 100],
-    tag: payload.tag || "melfy-reminder",
-    renotify: false,
-    data: { url: payload.url || "/inicio" },
+    body,
+    icon: iconUrl,
+    badge: iconUrl,
+    tag: typeof payload.tag === "string" && payload.tag ? payload.tag : "melfy-reminder",
+    data: { url: safeUrl },
   };
+
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/inicio", self.location.origin).href;
+  const rawUrl = event.notification.data?.url || "/inicio";
+  const target = new URL(
+    typeof rawUrl === "string" && rawUrl.startsWith("/") ? rawUrl : "/inicio",
+    self.location.origin,
+  ).href;
+
   event.waitUntil(
     (async () => {
       const clientsList = await self.clients.matchAll({
@@ -92,11 +111,54 @@ self.addEventListener("notificationclick", (event) => {
       });
       for (const client of clientsList) {
         if (client.url.startsWith(self.location.origin) && "focus" in client) {
-          await client.navigate(target);
-          return client.focus();
+          try {
+            if ("navigate" in client && client.url !== target) {
+              await client.navigate(target);
+            }
+          } catch {
+            // On iOS standalone PWA, navigate() can reject in some transition states.
+          }
+          try {
+            return await client.focus();
+          } catch {
+            // Fall through to openWindow if focus fails.
+          }
         }
       }
       return self.clients.openWindow(target);
+    })(),
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const key = event.oldSubscription?.options?.applicationServerKey;
+        const nextSub =
+          event.newSubscription ||
+          (key
+            ? await self.registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: key,
+              })
+            : null);
+        if (!nextSub) return;
+
+        const clientsList = await self.clients.matchAll({
+          type: "window",
+          includeUncontrolled: true,
+        });
+        for (const client of clientsList) {
+          client.postMessage({
+            type: "melfy-push-subscription-changed",
+            oldEndpoint: event.oldSubscription?.endpoint || null,
+            subscription: nextSub.toJSON(),
+          });
+        }
+      } catch {
+        // Subscription will be re-synced the next time the user opens notification settings.
+      }
     })(),
   );
 });

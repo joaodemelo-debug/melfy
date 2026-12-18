@@ -7,30 +7,81 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")!;
 const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
-const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:suporte@melfy.app";
+const rawSubject = (Deno.env.get("VAPID_SUBJECT") || "mailto:suporte@melfy.app").trim();
+const subject =
+  rawSubject.startsWith("mailto:") || rawSubject.startsWith("https://")
+    ? rawSubject
+    : `mailto:${rawSubject}`;
 webpush.setVapidDetails(subject, publicKey, privateKey);
 const admin = createClient(supabaseUrl, serviceKey);
 
-type PushRow = { id: string; endpoint: string; p256dh: string; auth: string; device_type: string; user_id: string };
-async function deliver(userId: string, payload: Record<string, unknown>, key: string) {
-  const { data: inserted, error: dedupeError } = await admin.from("notification_deliveries").insert({ user_id: userId, notification_key: key }).select("id").maybeSingle();
-  if (dedupeError?.code === "23505") return { skipped: true };
+type PushRow = {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  device_type: string;
+  user_id: string;
+};
+
+async function deliver(
+  userId: string,
+  payload: Record<string, unknown>,
+  key: string,
+  options?: { urgency?: "very-low" | "low" | "normal" | "high"; ttl?: number; targetEndpoint?: string },
+) {
+  const { data: inserted, error: dedupeError } = await admin
+    .from("notification_deliveries")
+    .insert({ user_id: userId, notification_key: key })
+    .select("id")
+    .maybeSingle();
+  if (dedupeError?.code === "23505") return { skipped: true, sent: 0 };
   if (dedupeError) throw dedupeError;
-  const { data: devices, error } = await admin.from("push_subscriptions").select("*").eq("user_id", userId);
+  let query = admin.from("push_subscriptions").select("*").eq("user_id", userId);
+  if (options?.targetEndpoint) {
+    query = query.eq("endpoint", options.targetEndpoint);
+  }
+  const { data: devices, error } = await query;
   if (error) throw error;
+  const rows = (devices || []) as PushRow[];
   let sent = 0;
-  for (const row of (devices || []) as PushRow[]) {
+  let failed = 0;
+  let removed = 0;
+  const errorStatuses: number[] = [];
+
+  // Apple Web Push (APNs) requires explicit TTL and benefits from urgency header.
+  const pushOptions = {
+    TTL: options?.ttl ?? 86400,
+    urgency: options?.urgency ?? "high",
+  };
+
+  for (const row of rows) {
     try {
-      await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify(payload));
+      await webpush.sendNotification(
+        { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+        JSON.stringify(payload),
+        pushOptions,
+      );
       sent++;
     } catch (err) {
+      failed++;
       const status = (err as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) await admin.from("push_subscriptions").delete().eq("id", row.id);
-      console.error("Push delivery failed", status, err);
+      if (typeof status === "number") errorStatuses.push(status);
+      if (status === 404 || status === 410) {
+        await admin.from("push_subscriptions").delete().eq("id", row.id);
+        removed++;
+      }
+      console.error("Push delivery failed", { status, deviceType: row.device_type, error: err });
     }
   }
-  if (!sent) await admin.from("notification_deliveries").delete().eq("user_id", userId).eq("notification_key", key);
-  return { sent };
+  if (!sent && inserted?.id) {
+    await admin
+      .from("notification_deliveries")
+      .delete()
+      .eq("user_id", userId)
+      .eq("notification_key", key);
+  }
+  return { sent, failed, removed, totalDevices: rows.length, errorStatuses };
 }
 function localParts(date: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Maputo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
@@ -50,7 +101,21 @@ Deno.serve(async (req) => {
       const client = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } } });
       const { data: { user }, error } = await client.auth.getUser(token);
       if (error || !user) return json({ error: "Sessão inválida." }, 401);
-      const result = await deliver(user.id, { title: "Melfy — teste de notificações", body: "Está tudo pronto! As notificações deste dispositivo estão a funcionar. ✨", url: "/inicio", tag: "melfy-test" }, `test:${crypto.randomUUID()}`);
+      const targetEndpoint =
+        typeof body.endpoint === "string" && body.endpoint.trim()
+          ? body.endpoint.trim()
+          : undefined;
+      const result = await deliver(
+        user.id,
+        {
+          title: "Melfy — teste de notificações",
+          body: "Está tudo pronto! As notificações deste dispositivo estão a funcionar. ✨",
+          url: "/inicio",
+          tag: "melfy-test",
+        },
+        `test:${crypto.randomUUID()}`,
+        { urgency: "high", ttl: 300, targetEndpoint },
+      );
       return json(result);
     }
     // Accepts MELFY_CRON_SECRET from the environment or the melfy_cron_secret
