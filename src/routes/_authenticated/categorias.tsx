@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, Inbox, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Inbox, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -33,12 +33,14 @@ import {
 import {
   useCategories,
   useDeleteRow,
+  useRestoreNativeCategories,
   useSaveCategory,
   useTransactions,
   type Category,
 } from "@/lib/data";
 import { emojiFor } from "@/lib/emoji";
 import { money, num } from "@/lib/format";
+import { findMissingNativeCategories } from "@/lib/native-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/categorias")({
@@ -58,10 +60,11 @@ export const Route = createFileRoute("/_authenticated/categorias")({
 });
 
 function CategoriesPage() {
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [], isLoading } = useCategories();
   const { data: transactions = [] } = useTransactions();
   const save = useSaveCategory();
   const del = useDeleteRow("categories");
+  const restore = useRestoreNativeCategories();
 
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [open, setOpen] = useState(false);
@@ -73,6 +76,7 @@ function CategoriesPage() {
   const expenseCategories = categories.filter((c) => c.kind === "expense");
   const incomeCategories = categories.filter((c) => c.kind === "income");
   const list = kind === "expense" ? expenseCategories : incomeCategories;
+  const missingNative = isLoading ? [] : findMissingNativeCategories(categories);
 
   function openNew() {
     setEditId(undefined);
@@ -81,18 +85,50 @@ function CategoriesPage() {
     setOpen(true);
   }
 
+  async function handleRestore() {
+    try {
+      const added = await restore.mutateAsync();
+      if (added > 0) {
+        toast.success(
+          added === 1
+            ? "1 categoria padrão restaurada."
+            : `${added} categorias padrão restauradas.`,
+        );
+      } else {
+        toast.info("Todas as categorias padrão já estão disponíveis.");
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Não foi possível restaurar as categorias padrão.",
+      );
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Categorias"
         subtitle="Organize as suas receitas e despesas por categoria."
         action={
-          <Button
-            onClick={openNew}
-            className="min-h-11 gap-2 rounded-xl px-5 font-bold whitespace-nowrap shrink-0"
-          >
-            <Plus className="size-4" /> Nova categoria
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {missingNative.length > 0 && (
+              <Button
+                variant="outline"
+                disabled={restore.isPending}
+                onClick={() => void handleRestore()}
+                className="min-h-11 gap-2 rounded-xl px-4 font-bold whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="size-4" />
+                {restore.isPending ? "A restaurar…" : `Restaurar padrão (${missingNative.length})`}
+              </Button>
+            )}
+            <Button
+              onClick={openNew}
+              className="min-h-11 gap-2 rounded-xl px-5 font-bold whitespace-nowrap shrink-0"
+            >
+              <Plus className="size-4" /> Nova categoria
+            </Button>
+          </div>
         }
       />
 
@@ -158,12 +194,30 @@ function CategoriesPage() {
           <h2 className="mt-4 text-base font-bold text-foreground">
             {kind === "expense" ? "Nenhuma categoria de despesa" : "Nenhuma categoria de receita"}
           </h2>
-          <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
-            Adicione a sua primeira categoria para classificar os movimentos.
+          <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
+            {missingNative.length > 0
+              ? "Restaure as categorias padrão da aplicação com um clique ou crie uma nova."
+              : "Adicione a sua primeira categoria para classificar os movimentos."}
           </p>
-          <Button onClick={openNew} className="mt-5 gap-2 rounded-xl font-bold">
-            <Plus className="size-4" /> Nova categoria
-          </Button>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {missingNative.length > 0 && (
+              <Button
+                disabled={restore.isPending}
+                onClick={() => void handleRestore()}
+                className="gap-2 rounded-xl font-bold"
+              >
+                <RotateCcw className="size-4" />
+                {restore.isPending ? "A restaurar…" : "Restaurar categorias padrão"}
+              </Button>
+            )}
+            <Button
+              variant={missingNative.length > 0 ? "outline" : "default"}
+              onClick={openNew}
+              className="gap-2 rounded-xl font-bold"
+            >
+              <Plus className="size-4" /> Nova categoria
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">

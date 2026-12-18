@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   NATIVE_CATEGORIES,
+  findMissingNativeCategories,
   partitionAccountsForClear,
   partitionCategoriesForClear,
 } from "./native-data";
@@ -44,5 +45,20 @@ describe("native-data clear partitioning", () => {
     const result = partitionAccountsForClear([{ id: "a1", name: "M-Pesa" }]);
     expect(result.nativeAccount).toBeNull();
     expect(result.deleteIds).toEqual(["a1"]);
+  });
+
+  it("finds missing native categories without flagging custom user categories", () => {
+    expect(findMissingNativeCategories([])).toHaveLength(NATIVE_CATEGORIES.length);
+
+    const partial = [
+      { name: "alimentação", kind: "expense" },
+      { name: "Personalizada", kind: "expense" },
+    ];
+    const missing = findMissingNativeCategories(partial);
+    expect(missing).toHaveLength(NATIVE_CATEGORIES.length - 1);
+    expect(missing.some((c) => c.name === "Alimentação" && c.kind === "expense")).toBe(false);
+    expect(missing.some((c) => c.name === "Salário" && c.kind === "income")).toBe(true);
+
+    expect(findMissingNativeCategories(NATIVE_CATEGORIES)).toEqual([]);
   });
 });

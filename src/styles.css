@@ -960,7 +960,125 @@ lovable-badge,
   pointer-events: none !important;
 }
 
+/* ==========================================================================
+   LANDING PAGE ANIMATIONS (COMPOSITOR-ONLY TRANSFORM & OPACITY)
+   ========================================================================== */
+@keyframes melfyHeroUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes melfyPhoneFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes melfyScatterFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--scatter-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(var(--scatter-dx, 4px), var(--scatter-dy, -10px), 0)
+      rotate(calc(var(--scatter-rot, 0deg) + 1.5deg));
+  }
+}
+
+@keyframes melfyScreenEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes melfyBarGrow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes melfyDonutDraw {
+  from {
+    stroke-dashoffset: var(--donut-circ, 251);
+  }
+  to {
+    stroke-dashoffset: var(--donut-offset, 0);
+  }
+}
+
+.melfy-hero-stagger-1 {
+  animation: melfyHeroUp 620ms var(--ease-spring) both;
+}
+
+.melfy-hero-stagger-2 {
+  animation: melfyHeroUp 720ms var(--ease-spring) 90ms both;
+}
+
+.melfy-hero-stagger-3 {
+  animation: melfyHeroUp 780ms var(--ease-spring) 180ms both;
+}
+
+.melfy-phone-float {
+  animation: melfyPhoneFloat 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.melfy-scatter-chip {
+  animation: melfyScatterFloat var(--scatter-dur, 6s) ease-in-out var(--scatter-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.melfy-screen-enter {
+  animation: melfyScreenEnter 300ms var(--ease-spring) both;
+}
+
+.melfy-bar-grow {
+  transform-origin: bottom;
+  animation: melfyBarGrow 540ms var(--ease-spring) var(--bar-delay, 0ms) both;
+}
+
+.melfy-donut-arc {
+  animation: melfyDonutDraw 700ms var(--ease-spring) both;
+}
+
+.melfy-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 540ms var(--ease-spring),
+    transform 540ms var(--ease-spring);
+}
+
+.melfy-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .melfy-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
   *,
   *::before,
   *::after {

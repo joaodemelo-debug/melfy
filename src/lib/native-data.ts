@@ -75,6 +75,13 @@ export function partitionCategoriesForClear<T extends { id: string; name: string
   return { keepIds, deleteIds, missingSeeds };
 }
 
+export function findMissingNativeCategories<T extends { name: string; kind: string }>(
+  existing: readonly T[],
+): NativeCategorySeed[] {
+  const existingKeys = new Set(existing.map((row) => categoryKey(row.kind, row.name)));
+  return NATIVE_CATEGORIES.filter((seed) => !existingKeys.has(categoryKey(seed.kind, seed.name)));
+}
+
 export function partitionAccountsForClear<T extends { id: string; name: string }>(
   existing: readonly T[],
 ): {

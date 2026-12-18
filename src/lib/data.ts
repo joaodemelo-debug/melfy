@@ -12,6 +12,7 @@ import {
 } from "./plans";
 import {
   NATIVE_ACCOUNT,
+  findMissingNativeCategories,
   partitionAccountsForClear,
   partitionCategoriesForClear,
 } from "./native-data";
@@ -225,6 +226,35 @@ export function useSaveCategory() {
         .single();
       if (error) throw error;
       return data.id;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useRestoreNativeCategories() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async (): Promise<number> => {
+      const user_id = await uid();
+      const { data: existing, error: readError } = await supabase
+        .from("categories")
+        .select("name,kind")
+        .eq("user_id", user_id);
+      if (readError) throw new Error(readError.message);
+
+      const missing = findMissingNativeCategories(existing ?? []);
+      if (missing.length === 0) return 0;
+
+      const { error: insertError } = await supabase.from("categories").insert(
+        missing.map((seed) => ({
+          user_id,
+          name: seed.name,
+          kind: seed.kind,
+          is_demo: false,
+        })),
+      );
+      if (insertError) throw new Error(insertError.message);
+      return missing.length;
     },
     onSuccess: invalidate,
   });
