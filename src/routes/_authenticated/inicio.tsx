@@ -10,7 +10,6 @@ import {
   Landmark,
   Maximize2,
   ReceiptText,
-  RotateCcw,
   Target,
 } from "lucide-react";
 import {
@@ -90,16 +89,23 @@ function shortCardName(name: string, isMelfy: boolean): string {
   return trimmed.length > 14 ? `${trimmed.slice(0, 13)}…` : trimmed;
 }
 
-const SWIPE_DISMISS_PX = 60;
+const SWIPE_DISMISS_PX = 56;
+const QUICK_FLICK_PX = 28;
+const QUICK_FLICK_MS = 220;
 
 function Dashboard() {
   const [activityDays, setActivityDays] = useState("7");
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
-  const [frontOrder, setFrontOrder] = useState<string[]>([]);
+  const [cardOrder, setCardOrder] = useState<string[]>([]);
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [exitingDir, setExitingDir] = useState<-1 | 1 | null>(null);
-  const swipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const swipeStart = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    pointerId: number;
+    lockedAxis: "x" | "y" | null;
+  } | null>(null);
   const dismissTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -157,31 +163,23 @@ function Dashboard() {
     [accounts, balances, totalAccounts],
   );
 
-  const visibleCards = useMemo(() => {
-    const hiddenSet = new Set(hiddenIds);
-    const remaining = deckItems.filter((item) => !hiddenSet.has(item.id));
-    if (remaining.length === 0) return deckItems;
-    if (frontOrder.length === 0) return remaining;
+  const orderedCards = useMemo(() => {
+    if (cardOrder.length === 0) return deckItems;
 
-    const byId = new Map(remaining.map((item) => [item.id, item]));
-    const prioritized: DeckItem[] = [];
-    for (const id of frontOrder) {
+    const byId = new Map(deckItems.map((item) => [item.id, item]));
+    const arranged: DeckItem[] = [];
+    for (const id of cardOrder) {
       const card = byId.get(id);
       if (card) {
-        prioritized.push(card);
+        arranged.push(card);
         byId.delete(id);
       }
     }
-    return [...prioritized, ...byId.values()];
-  }, [deckItems, hiddenIds, frontOrder]);
+    return [...arranged, ...byId.values()];
+  }, [deckItems, cardOrder]);
 
-  const hiddenCards = useMemo(() => {
-    const byId = new Map(deckItems.map((item) => [item.id, item]));
-    return hiddenIds.map((id) => byId.get(id)).filter((item): item is DeckItem => Boolean(item));
-  }, [deckItems, hiddenIds]);
-
-  const activeCard = visibleCards[0] ?? deckItems[0]!;
-  const behindCards = visibleCards.slice(1, 4);
+  const activeCard = orderedCards[0] ?? deckItems[0]!;
+  const behindCards = orderedCards.slice(1, 4);
   const selectedAccount = activeCard.id;
 
   const selectedTransactions = useMemo(
@@ -210,46 +208,57 @@ function Dashboard() {
       .slice(0, 8);
   }, [selectedTransactions, activityDays]);
 
-  function dismissFrontCard(direction: -1 | 1) {
-    if (visibleCards.length <= 1 || exitingDir !== null) return;
-    const cardToHide = activeCard.id;
+  function cycleFrontToLast(direction: -1 | 1) {
+    if (orderedCards.length <= 1 || exitingDir !== null) return;
+    const currentOrder = orderedCards.map((item) => item.id);
     setExitingDir(direction);
     setIsDragging(false);
 
     dismissTimer.current = window.setTimeout(() => {
-      setHiddenIds((prev) => (prev.includes(cardToHide) ? prev : [...prev, cardToHide]));
-      setFrontOrder((prev) => prev.filter((id) => id !== cardToHide));
+      const [first, ...rest] = currentOrder;
+      if (first) {
+        setCardOrder([...rest, first]);
+      }
       setExitingDir(null);
       setDragX(0);
       dismissTimer.current = null;
-    }, 170);
+    }, 160);
   }
 
-  function restoreCardToTop(id: string) {
+  function cycleLastToFront() {
+    if (orderedCards.length <= 1 || exitingDir !== null) return;
+    const currentOrder = orderedCards.map((item) => item.id);
+    const last = currentOrder[currentOrder.length - 1];
+    if (!last) return;
+    setDragX(0);
+    setIsDragging(false);
+    setCardOrder([last, ...currentOrder.slice(0, -1)]);
+  }
+
+  function jumpToCard(id: string) {
     if (dismissTimer.current !== null) {
       window.clearTimeout(dismissTimer.current);
       dismissTimer.current = null;
     }
     setExitingDir(null);
+    setIsDragging(false);
     setDragX(0);
-    setHiddenIds((prev) => prev.filter((item) => item !== id));
-    setFrontOrder((prev) => [id, ...prev.filter((item) => item !== id)]);
-  }
 
-  function restoreAllCards() {
-    if (dismissTimer.current !== null) {
-      window.clearTimeout(dismissTimer.current);
-      dismissTimer.current = null;
-    }
-    setExitingDir(null);
-    setDragX(0);
-    setHiddenIds([]);
-    setFrontOrder([]);
+    const currentOrder = orderedCards.map((item) => item.id);
+    const idx = currentOrder.indexOf(id);
+    if (idx <= 0) return;
+    setCardOrder([...currentOrder.slice(idx), ...currentOrder.slice(0, idx)]);
   }
 
   function handlePointerDown(e: PointerEvent<HTMLDivElement>) {
     if (exitingDir !== null) return;
-    swipeStart.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    swipeStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: Date.now(),
+      pointerId: e.pointerId,
+      lockedAxis: null,
+    };
     setIsDragging(true);
     setDragX(0);
     if (e.pointerType === "mouse") {
@@ -263,28 +272,45 @@ function Dashboard() {
 
   function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
     if (!swipeStart.current || exitingDir !== null) return;
-    const delta = e.clientX - swipeStart.current.x;
-    const canDismiss = visibleCards.length > 1;
-    const nextX = canDismiss
-      ? Math.max(-220, Math.min(220, delta))
-      : Math.max(-55, Math.min(55, delta * 0.35));
+    const deltaX = e.clientX - swipeStart.current.x;
+    const deltaY = e.clientY - swipeStart.current.y;
+
+    if (swipeStart.current.lockedAxis === null) {
+      if (Math.abs(deltaX) < 6 && Math.abs(deltaY) < 6) return;
+      swipeStart.current.lockedAxis = Math.abs(deltaX) >= Math.abs(deltaY) ? "x" : "y";
+    }
+
+    if (swipeStart.current.lockedAxis === "y") return;
+
+    const canCycle = orderedCards.length > 1;
+    const nextX = canCycle
+      ? Math.max(-240, Math.min(240, deltaX))
+      : Math.max(-55, Math.min(55, deltaX * 0.35));
     setDragX(nextX);
   }
 
   function handlePointerUp(e: PointerEvent<HTMLDivElement>) {
     if (!swipeStart.current) return;
-    const delta = e.clientX - swipeStart.current.x;
-    if (e.currentTarget.hasPointerCapture?.(swipeStart.current.pointerId)) {
+    const { x, time, pointerId, lockedAxis } = swipeStart.current;
+    const delta = e.clientX - x;
+    const elapsed = Date.now() - time;
+
+    if (e.currentTarget.hasPointerCapture?.(pointerId)) {
       try {
-        e.currentTarget.releasePointerCapture(swipeStart.current.pointerId);
+        e.currentTarget.releasePointerCapture(pointerId);
       } catch {
         // ignore release errors
       }
     }
     swipeStart.current = null;
 
-    if (visibleCards.length > 1 && Math.abs(delta) > SWIPE_DISMISS_PX) {
-      dismissFrontCard(delta < 0 ? -1 : 1);
+    const isQuickFlick = elapsed <= QUICK_FLICK_MS && Math.abs(delta) > QUICK_FLICK_PX;
+    if (
+      orderedCards.length > 1 &&
+      lockedAxis !== "y" &&
+      (Math.abs(delta) > SWIPE_DISMISS_PX || isQuickFlick)
+    ) {
+      cycleFrontToLast(delta < 0 ? -1 : 1);
       return;
     }
     setIsDragging(false);
@@ -364,8 +390,8 @@ function Dashboard() {
                         background: card.background,
                         color: card.textColor,
                         "--card-glow": card.glow,
-                        transform: `translateY(${effectiveDepth * 8}px) scale(${1 - effectiveDepth * 0.04})`,
-                        opacity: Math.max(0.35, 0.88 - effectiveDepth * 0.16),
+                        transform: `translateY(${effectiveDepth * 7}px) scale(${1 - effectiveDepth * 0.035})`,
+                        opacity: Math.max(0.4, 0.9 - effectiveDepth * 0.16),
                         zIndex: 10 - depth,
                         transition: isDragging
                           ? "none"
@@ -474,81 +500,56 @@ function Dashboard() {
                     •••• •••• {activeCard.account?.account_number?.slice(-4) ?? "MELFY"}
                   </span>
                   <span className="font-semibold opacity-85">
-                    {visibleCards.length > 1 ? "Arraste para ocultar" : "Último cartão"}
+                    {orderedCards.length > 1 ? "Arraste para trocar" : "Cartão único"}
                   </span>
                 </div>
               )}
             </div>
           </div>
-
-          {hiddenCards.length > 0 && (
-            <div className="melfy-deck-peek-rail" aria-label="Cartões ocultos na lateral">
-              {hiddenCards.map((card) => (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => restoreCardToTop(card.id)}
-                  title={`Trazer ${card.name} para o topo`}
-                  aria-label={`Restaurar ${card.name} (${fmtMoney(card.balance, hidden)}) para o topo`}
-                  className="melfy-deck-peek-tab"
-                  style={{ background: card.background, color: card.textColor }}
-                >
-                  <span className="melfy-deck-peek-label">
-                    {card.shortName} · {fmtMoney(card.balance, hidden)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5" aria-label="Cartões na pilha">
-              {visibleCards.map((item, index) => (
+          <div className="flex items-center gap-0.5" aria-label="Cartões no loop">
+            {deckItems.map((item) => {
+              const active = item.id === activeCard.id;
+              return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() =>
-                    setFrontOrder((prev) => [item.id, ...prev.filter((id) => id !== item.id)])
-                  }
-                  aria-label={`Colocar ${item.name} no topo`}
-                  aria-pressed={index === 0}
-                  className={cn(
-                    "h-2 rounded-full transition-all",
-                    index === 0 ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30",
-                  )}
-                />
-              ))}
-            </div>
-
-            {hiddenCards.length > 0 && (
-              <button type="button" onClick={restoreAllCards} className="melfy-deck-restore-btn">
-                <RotateCcw className="size-3.5" />
-                <span>{hiddenIds.includes("all") ? "Ver Melfy" : "Restaurar"}</span>
-              </button>
-            )}
+                  onClick={() => jumpToCard(item.id)}
+                  aria-label={`Ver ${item.name}`}
+                  aria-pressed={active}
+                  className="group flex h-9 cursor-pointer items-center px-1"
+                >
+                  <span
+                    className={cn(
+                      "block h-2 rounded-full transition-all",
+                      active
+                        ? "w-6 bg-primary"
+                        : "w-2 bg-muted-foreground/30 group-hover:bg-muted-foreground/55",
+                    )}
+                  />
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              aria-label="Restaurar último cartão oculto"
-              disabled={hiddenCards.length === 0}
-              onClick={() => {
-                const last = hiddenCards[hiddenCards.length - 1];
-                if (last) restoreCardToTop(last.id);
-              }}
-              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:opacity-40"
+              aria-label="Cartão anterior"
+              disabled={orderedCards.length <= 1}
+              onClick={cycleLastToFront}
+              className="melfy-top-pill-btn cursor-pointer border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:cursor-default disabled:opacity-40"
             >
               <ChevronLeft className="size-4" />
             </button>
             <button
               type="button"
-              aria-label="Ocultar cartão atual"
-              disabled={visibleCards.length <= 1}
-              onClick={() => dismissFrontCard(-1)}
-              className="melfy-top-pill-btn border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:opacity-40"
+              aria-label="Próximo cartão"
+              disabled={orderedCards.length <= 1}
+              onClick={() => cycleFrontToLast(-1)}
+              className="melfy-top-pill-btn cursor-pointer border border-[var(--border-hairline)] bg-[var(--surface-glass)] disabled:cursor-default disabled:opacity-40"
             >
               <ChevronRight className="size-4" />
             </button>
