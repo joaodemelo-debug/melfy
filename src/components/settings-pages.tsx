@@ -19,11 +19,22 @@ import {
 import { toast } from "sonner";
 import { NotificationSettings } from "@/components/notification-settings";
 import { MelfyConnectIOS } from "@/components/melfy-connect-ios";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/page-header";
 import { supabase } from "@/integrations/supabase/client";
-import { useActivateFreePlan, useClearDemoData, useCurrentUser, usePlan } from "@/lib/data";
+import { useActivateFreePlan, useClearUserData, useCurrentUser, usePlan } from "@/lib/data";
 import { PLANS } from "@/lib/plans";
 import { dateLabel, todayISO } from "@/lib/format";
 import { UpgradeButton, UpgradeNotice } from "@/components/upgrade-notice";
@@ -72,8 +83,8 @@ const SETTINGS_ITEMS = [
   },
   {
     section: "dados",
-    title: "Dados de demonstração",
-    description: "Gerir registos de exemplo",
+    title: "Apagar dados",
+    description: "Remover os seus registos e dados de exemplo",
     icon: Database,
   },
   {
@@ -90,7 +101,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
   plano: "Subscrição",
   notificacoes: "Notificações",
   regiao: "Moeda e região",
-  dados: "Dados de demonstração",
+  dados: "Apagar dados",
   sessao: "Sessão",
   connect: "Melfy Connect",
 };
@@ -137,8 +148,9 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
   const { data: user } = useCurrentUser();
   const { plan, subscription, isAdmin, hasAccess, can } = usePlan();
   const activateFree = useActivateFreePlan();
-  const clearDemo = useClearDemoData();
+  const clearData = useClearUserData();
   const navigate = useNavigate();
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeChoice>("dark");
 
   useEffect(() => {
@@ -356,27 +368,63 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
 
       {section === "dados" && (
         <section className="melfy-glass-card">
-          <h2 className="font-bold">Dados de demonstração</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Os registos marcados como “demo” servem apenas de exemplo. Pode apagá-los quando quiser.
-          </p>
-          <Button
-            variant="outline"
-            className="mt-4 w-full rounded-full sm:w-auto"
-            disabled={clearDemo.isPending}
-            onClick={async () => {
-              try {
-                await clearDemo.mutateAsync();
-                toast.success("Dados de demonstração apagados.");
-              } catch (error) {
-                toast.error(
-                  error instanceof Error ? error.message : "Não foi possível apagar os dados.",
-                );
-              }
-            }}
-          >
-            {clearDemo.isPending ? "A apagar…" : "Apagar dados de demonstração"}
-          </Button>
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-destructive">
+              <Database className="size-5" />
+            </span>
+            <div>
+              <h2 className="font-bold">Apagar dados</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                Remove permanentemente todos os seus movimentos, contas, orçamentos, despesas fixas,
+                empréstimos, metas, categorias e registos de demonstração. A sua conta e subscrição
+                permanecem intactas.
+              </p>
+            </div>
+          </div>
+          <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="destructive"
+                className="mt-4 w-full rounded-full sm:w-auto"
+                disabled={clearData.isPending}
+              >
+                {clearData.isPending ? "A apagar…" : "Apagar dados"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Apagar todos os dados?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação é irreversível e vai eliminar todos os registos inseridos por si e os
+                  dados de demonstração (movimentos, contas, orçamentos, despesas fixas,
+                  empréstimos, categorias e comprovativos).
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={clearData.isPending}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={clearData.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={async (event) => {
+                    event.preventDefault();
+                    try {
+                      await clearData.mutateAsync();
+                      setConfirmClearOpen(false);
+                      toast.success("Todos os dados foram apagados.");
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : "Não foi possível apagar os dados.",
+                      );
+                    }
+                  }}
+                >
+                  {clearData.isPending ? "A apagar…" : "Sim, apagar dados"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </section>
       )}
 

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/configuracoes/$section")({
       plano: "Subscrição",
       notificacoes: "Notificações",
       regiao: "Moeda e região",
-      dados: "Dados de demonstração",
+      dados: "Apagar dados",
       sessao: "Sessão",
       connect: "Melfy Connect",
     };
@@ -32,7 +32,10 @@ export const Route = createFileRoute("/_authenticated/configuracoes/$section")({
         { title: `${title} — Melfy` },
         { name: "description", content: `Gerir ${title.toLocaleLowerCase()} da sua conta Melfy.` },
         { property: "og:title", content: `${title} — Melfy` },
-        { property: "og:description", content: `Gerir ${title.toLocaleLowerCase()} da sua conta Melfy.` },
+        {
+          property: "og:description",
+          content: `Gerir ${title.toLocaleLowerCase()} da sua conta Melfy.`,
+        },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary" },
       ],

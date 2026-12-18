@@ -2,7 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { num, todayISO } from "./format";
-import { effectivePlan, hasFeature, hasSubscriptionAccess, ACCOUNT_LIMIT, type Feature, type PlanId } from "./plans";
+import {
+  effectivePlan,
+  hasFeature,
+  hasSubscriptionAccess,
+  ACCOUNT_LIMIT,
+  type Feature,
+  type PlanId,
+} from "./plans";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
@@ -135,7 +142,9 @@ export function useSaveTransaction() {
         const { error } = await supabase.from("transactions").update(rest).eq("id", id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("transactions").insert({ ...stripId(input), user_id });
+        const { error } = await supabase
+          .from("transactions")
+          .insert({ ...stripId(input), user_id });
         if (error) throw error;
       }
     },
@@ -148,7 +157,10 @@ export function useDeleteTransaction() {
   return useMutation({
     mutationFn: async (id: string) => {
       const { data: tx, error: readError } = await supabase
-        .from("transactions").select("transfer_group").eq("id", id).single();
+        .from("transactions")
+        .select("transfer_group")
+        .eq("id", id)
+        .single();
       if (readError) throw readError;
       let query = supabase.from("transactions").delete();
       if (tx.transfer_group) query = query.eq("transfer_group", tx.transfer_group);
@@ -187,7 +199,11 @@ export function useDeleteLoanPayment() {
 export function useSaveCategory() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: async (input: { id?: string | undefined; name: string; kind: "income" | "expense" }): Promise<string> => {
+    mutationFn: async (input: {
+      id?: string | undefined;
+      name: string;
+      kind: "income" | "expense";
+    }): Promise<string> => {
       const user_id = await uid();
       if (input.id) {
         const { error } = await supabase
@@ -248,15 +264,61 @@ export function useDeleteBudgetCategory() {
   });
 }
 
-export function useClearDemoData() {
-  const invalidate = useInvalidateAll();
+export function useClearUserData() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      await supabase.from("loan_payments").delete().eq("is_demo", true);
-      await supabase.from("transactions").delete().eq("is_demo", true);
-      await supabase.from("loans").delete().eq("is_demo", true);
+      const user_id = await uid();
+
+      const [{ data: txPhotos }, { data: loanPhotos }] = await Promise.all([
+        supabase
+          .from("transactions")
+          .select("image_path")
+          .eq("user_id", user_id)
+          .not("image_path", "is", null),
+        supabase
+          .from("loan_payments")
+          .select("image_path")
+          .eq("user_id", user_id)
+          .not("image_path", "is", null),
+      ]);
+
+      const tables = [
+        "loan_payments",
+        "loans",
+        "transactions",
+        "personal_advances",
+        "budget_categories",
+        "budgets",
+        "household_bills",
+        "savings_goals",
+        "accounts",
+        "categories",
+      ] as const;
+
+      for (const table of tables) {
+        const { error } = await supabase.from(table).delete().eq("user_id", user_id);
+        if (error) throw new Error(error.message);
+      }
+
+      const paths = [...(txPhotos ?? []), ...(loanPhotos ?? [])]
+        .map((row) => row.image_path)
+        .filter(
+          (path): path is string =>
+            typeof path === "string" && path.length > 0 && !path.includes("/subscriptions/"),
+        );
+
+      if (paths.length > 0) {
+        try {
+          await supabase.storage.from("receipts").remove(paths);
+        } catch {
+          // Non-fatal if storage objects are already missing
+        }
+      }
     },
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      await qc.invalidateQueries();
+    },
   });
 }
 
@@ -266,7 +328,6 @@ function stripId<T extends { id?: string | undefined }>(input: T): Omit<T, "id">
   const { id: _id, ...rest } = input;
   return rest;
 }
-
 
 /* ---------- accounts, household bills, plans ---------- */
 
@@ -282,7 +343,8 @@ function listQuery<T>(key: string, table: "accounts" | "household_bills") {
 }
 
 export const useAccounts = () => useQuery(listQuery<Account>("accounts", "accounts"));
-export const useHouseholdBills = () => useQuery(listQuery<HouseholdBill>("household_bills", "household_bills"));
+export const useHouseholdBills = () =>
+  useQuery(listQuery<HouseholdBill>("household_bills", "household_bills"));
 
 export const ACCOUNT_TYPES: Record<string, { label: string; emoji: string }> = {
   mpesa: { label: "M-Pesa", emoji: "📲" },
@@ -296,7 +358,17 @@ export const ACCOUNT_TYPES: Record<string, { label: string; emoji: string }> = {
 export function useSaveAccount() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: async (input: { id?: string | undefined; name: string; type: string; initial_balance: number; is_savings: boolean; institution?: string; account_number?: string | null; account_color?: string; account_icon?: string }) => {
+    mutationFn: async (input: {
+      id?: string | undefined;
+      name: string;
+      type: string;
+      initial_balance: number;
+      is_savings: boolean;
+      institution?: string;
+      account_number?: string | null;
+      account_color?: string;
+      account_icon?: string;
+    }) => {
       const user_id = await uid();
       if (input.id) {
         const { id, ...rest } = input;
@@ -314,10 +386,22 @@ export function useSaveAccount() {
 export function useTransfer() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: async (input: { from: string; to: string; amount: number; date: string; description: string }) => {
+    mutationFn: async (input: {
+      from: string;
+      to: string;
+      amount: number;
+      date: string;
+      description: string;
+    }) => {
       const user_id = await uid();
       const group = crypto.randomUUID();
-      const base = { user_id, amount: input.amount, tx_date: input.date, description: input.description, transfer_group: group };
+      const base = {
+        user_id,
+        amount: input.amount,
+        tx_date: input.date,
+        description: input.description,
+        transfer_group: group,
+      };
       const { error } = await supabase.from("transactions").insert([
         { ...base, type: "transfer_out", account_id: input.from },
         { ...base, type: "transfer_in", account_id: input.to },
@@ -337,7 +421,8 @@ export function accountBalances(accounts: Account[], txs: Transaction[], payment
     map.set(t.account_id, (map.get(t.account_id) ?? 0) + sign * num(t.amount));
   }
   for (const p of payments) {
-    if (p.account_id && map.has(p.account_id)) map.set(p.account_id, (map.get(p.account_id) ?? 0) + num(p.amount));
+    if (p.account_id && map.has(p.account_id))
+      map.set(p.account_id, (map.get(p.account_id) ?? 0) + num(p.amount));
   }
   return map;
 }
@@ -361,7 +446,9 @@ export function useSaveBill() {
         const { error } = await supabase.from("household_bills").update(rest).eq("id", id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("household_bills").insert({ ...stripId(input), user_id });
+        const { error } = await supabase
+          .from("household_bills")
+          .insert({ ...stripId(input), user_id });
         if (error) throw error;
       }
     },
@@ -375,7 +462,9 @@ export async function uploadReceipt(file: File): Promise<string> {
   const user_id = await uid();
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = `${user_id}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("receipts").upload(path, file, { contentType: file.type });
+  const { error } = await supabase.storage
+    .from("receipts")
+    .upload(path, file, { contentType: file.type });
   if (error) throw error;
   return path;
 }
@@ -412,7 +501,11 @@ export function usePlan() {
     queryKey: ["my-subscription"],
     queryFn: async () => {
       const user_id = await uid();
-      const { data } = await supabase.from("subscriptions").select("*").eq("user_id", user_id).maybeSingle();
+      const { data } = await supabase
+        .from("subscriptions")
+        .select("*")
+        .eq("user_id", user_id)
+        .maybeSingle();
       return data;
     },
     refetchInterval: 30000,
@@ -452,11 +545,15 @@ export function useAdminUsers() {
 export function useUpdateSubscription() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { user_id: string; plan: string; status: string; expires_at: string | null }) => {
-      const { error } = await supabase.from("subscriptions").upsert(
-        { ...input, updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      );
+    mutationFn: async (input: {
+      user_id: string;
+      plan: string;
+      status: string;
+      expires_at: string | null;
+    }) => {
+      const { error } = await supabase
+        .from("subscriptions")
+        .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) throw error;
     },
     onSuccess: () => {
