@@ -477,9 +477,30 @@ export function NotificationSettings() {
         body: {
           action: "test",
           ...(currentEndpoint ? { endpoint: currentEndpoint } : {}),
+          ...(VAPID_KEY ? { publicKey: VAPID_KEY } : {}),
         },
       });
-      if (error) throw error;
+      if (error) {
+        let serverMessage: string | null = null;
+        const response = (error as { context?: Response }).context;
+        if (response && typeof response.clone === "function") {
+          try {
+            const payload = (await response.clone().json()) as {
+              error?: string;
+              reasons?: string[];
+            };
+            serverMessage = payload.error || payload.reasons?.[0] || null;
+          } catch {
+            try {
+              const text = await response.clone().text();
+              if (text.trim()) serverMessage = text.trim().slice(0, 140);
+            } catch {
+              // Fall back to default error message
+            }
+          }
+        }
+        throw new Error(serverMessage || error.message || "Falha ao contactar o servidor de push.");
+      }
 
       const result = data as {
         sent?: number;
@@ -487,6 +508,8 @@ export function NotificationSettings() {
         failed?: number;
         totalDevices?: number;
         errorStatuses?: number[];
+        reasons?: string[];
+        error?: string;
         mock?: boolean;
       } | null;
 
@@ -494,6 +517,10 @@ export function NotificationSettings() {
         throw new Error(
           "Este ambiente está em modo de demonstração e não envia notificações push reais. Use 'Testar alerta no ecrã' ou abra a app publicada.",
         );
+      }
+
+      if (result?.error && (result.sent ?? 0) === 0) {
+        throw new Error(result.error);
       }
 
       if (!result || (result.sent ?? 0) === 0) {
@@ -511,14 +538,20 @@ export function NotificationSettings() {
           );
         }
         const status = result?.errorStatuses?.[0];
-        if (status === 401 || status === 403) {
+        const reason = result?.reasons?.[0];
+        if (
+          status === 401 ||
+          status === 403 ||
+          reason === "BadJwtToken" ||
+          reason === "VapidPkHashMismatch"
+        ) {
           throw new Error(
-            "Falha de autenticação com o serviço de push (chave VAPID). Tente desativar e ativar novamente.",
+            `Falha de autenticação com a Apple/push (${reason || status}). Confirme se as chaves VAPID do servidor correspondem às da app e volte a ativar.`,
           );
         }
         throw new Error(
-          status
-            ? `O servidor de push recusou o envio (erro ${status}). Tente desativar e ativar novamente.`
+          status || reason
+            ? `O serviço de push recusou o envio (${[status, reason].filter(Boolean).join(" · ")}). Tente desativar e ativar novamente.`
             : "Não foi possível entregar a notificação neste dispositivo. Verifique as definições e tente novamente.",
         );
       }
@@ -536,7 +569,7 @@ export function NotificationSettings() {
         );
       } else {
         toast.info(
-          "Pedido enviado ao servidor. Se não receber no iPhone, clique em 'Testar alerta no ecrã' para confirmar as permissões do iOS.",
+          "Pedido enviado ao servidor. Se não receber no iPhone, confirme se a função de notificações do servidor está atualizada.",
         );
       }
     } catch (e) {

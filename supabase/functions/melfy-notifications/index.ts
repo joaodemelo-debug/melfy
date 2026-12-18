@@ -3,16 +3,30 @@ import webpush from "npm:web-push@3.6.7";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")!;
-const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
+const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const publicKey = (Deno.env.get("VAPID_PUBLIC_KEY") || "").trim();
+const privateKey = (Deno.env.get("VAPID_PRIVATE_KEY") || "").trim();
 const rawSubject = (Deno.env.get("VAPID_SUBJECT") || "mailto:suporte@melfy.app").trim();
 const subject =
   rawSubject.startsWith("mailto:") || rawSubject.startsWith("https://")
     ? rawSubject
     : `mailto:${rawSubject}`;
-webpush.setVapidDetails(subject, publicKey, privateKey);
+
+let vapidConfigured = false;
+let vapidConfigError: string | null = null;
+try {
+  if (!publicKey || !privateKey) {
+    vapidConfigError = "As chaves VAPID não estão configuradas no servidor.";
+  } else {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    vapidConfigured = true;
+  }
+} catch (err) {
+  vapidConfigError =
+    err instanceof Error ? err.message : "Configuração VAPID inválida no servidor.";
+}
+
 const admin = createClient(supabaseUrl, serviceKey);
 
 type PushRow = {
@@ -24,12 +38,38 @@ type PushRow = {
   user_id: string;
 };
 
+function extractPushReason(err: unknown): string | null {
+  const rawBody = (err as { body?: unknown })?.body;
+  if (typeof rawBody !== "string" || !rawBody.trim()) return null;
+  try {
+    const parsed = JSON.parse(rawBody) as { reason?: unknown; message?: unknown };
+    if (typeof parsed.reason === "string" && parsed.reason) return parsed.reason;
+    if (typeof parsed.message === "string" && parsed.message) return parsed.message;
+  } catch {
+    const compact = rawBody.trim().slice(0, 80);
+    return compact || null;
+  }
+  return null;
+}
+
 async function deliver(
   userId: string,
   payload: Record<string, unknown>,
   key: string,
   options?: { urgency?: "very-low" | "low" | "normal" | "high"; ttl?: number; targetEndpoint?: string },
 ) {
+  if (!vapidConfigured) {
+    return {
+      sent: 0,
+      failed: 0,
+      removed: 0,
+      totalDevices: 0,
+      errorStatuses: [] as number[],
+      reasons: [] as string[],
+      error: vapidConfigError || "As chaves VAPID não estão configuradas no servidor.",
+    };
+  }
+
   const { data: inserted, error: dedupeError } = await admin
     .from("notification_deliveries")
     .insert({ user_id: userId, notification_key: key })
@@ -48,11 +88,13 @@ async function deliver(
   let failed = 0;
   let removed = 0;
   const errorStatuses: number[] = [];
+  const reasons: string[] = [];
 
-  // Apple Web Push (APNs) requires explicit TTL and benefits from urgency header.
+  // Apple Web Push (APNs) requires explicit TTL, urgency, and aes128gcm contentEncoding.
   const pushOptions = {
     TTL: options?.ttl ?? 86400,
     urgency: options?.urgency ?? "high",
+    contentEncoding: "aes128gcm" as const,
   };
 
   for (const row of rows) {
@@ -67,11 +109,18 @@ async function deliver(
       failed++;
       const status = (err as { statusCode?: number }).statusCode;
       if (typeof status === "number") errorStatuses.push(status);
+      const reason = extractPushReason(err);
+      if (reason) reasons.push(reason);
       if (status === 404 || status === 410) {
         await admin.from("push_subscriptions").delete().eq("id", row.id);
         removed++;
       }
-      console.error("Push delivery failed", { status, deviceType: row.device_type, error: err });
+      console.error("Push delivery failed", {
+        status,
+        reason,
+        deviceType: row.device_type,
+        isApple: row.endpoint.includes("apple.com"),
+      });
     }
   }
   if (!sent && inserted?.id) {
@@ -81,7 +130,7 @@ async function deliver(
       .eq("user_id", userId)
       .eq("notification_key", key);
   }
-  return { sent, failed, removed, totalDevices: rows.length, errorStatuses };
+  return { sent, failed, removed, totalDevices: rows.length, errorStatuses, reasons };
 }
 function localParts(date: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Maputo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
@@ -98,9 +147,35 @@ Deno.serve(async (req) => {
     if (body.action === "test") {
       const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
       if (!token) return json({ error: "Sessão necessária." }, 401);
-      const client = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } } });
-      const { data: { user }, error } = await client.auth.getUser(token);
+      const {
+        data: { user },
+        error,
+      } = await admin.auth.getUser(token);
       if (error || !user) return json({ error: "Sessão inválida." }, 401);
+
+      if (!vapidConfigured) {
+        return json(
+          { error: vapidConfigError || "As chaves VAPID não estão configuradas no servidor." },
+          500,
+        );
+      }
+
+      if (typeof body.publicKey === "string" && body.publicKey.trim() && body.publicKey.trim() !== publicKey) {
+        return json(
+          {
+            sent: 0,
+            failed: 0,
+            removed: 0,
+            totalDevices: 0,
+            errorStatuses: [],
+            reasons: ["VapidKeyMismatch"],
+            error:
+              "A chave pública VAPID do servidor é diferente da chave da app. Alinhe as chaves VAPID e volte a ativar as notificações.",
+          },
+          400,
+        );
+      }
+
       const targetEndpoint =
         typeof body.endpoint === "string" && body.endpoint.trim()
           ? body.endpoint.trim()

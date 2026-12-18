@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.escalepay-webhook]
 verify_jwt = false
+
+[functions.melfy-notifications]
+verify_jwt = false
