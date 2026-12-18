@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { NotificationSettings } from "@/components/notification-settings";
 import { MelfyConnectIOS } from "@/components/melfy-connect-ios";
 import { UserAvatar } from "@/components/user-avatar";
+import { PWAInstallCard } from "@/components/pwa-install-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -152,6 +153,7 @@ export function SettingsIndexPage() {
           </Link>
         ))}
       </nav>
+      <PWAInstallCard />
     </div>
   );
 }

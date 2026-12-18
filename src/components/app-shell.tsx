@@ -39,6 +39,7 @@ import { useIsAdmin, usePlan, useCurrentUser } from "@/lib/data";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
 import { UserAvatar } from "@/components/user-avatar";
+import { PWAInstallHeaderButton } from "@/components/pwa-install-button";
 
 const NAV_GROUPS = [
   {
@@ -125,6 +126,7 @@ function Shell({ children }: { children: ReactNode }) {
             >
               <Settings className="size-4" />
             </Link>
+            <PWAInstallHeaderButton />
             <PrivacyToggle />
             <ThemeToggle />
             <Link
