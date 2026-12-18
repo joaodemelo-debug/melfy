@@ -1,5 +1,5 @@
 /* Melfy PWA & Web Push service worker */
-const STATIC_CACHE = "melfy-static-v3";
+const STATIC_CACHE = "melfy-static-v4";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.svg",
@@ -92,7 +92,11 @@ self.addEventListener("push", (event) => {
     data: { url: safeUrl },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    self.registration
+      .showNotification(title, options)
+      .catch(() => self.registration.showNotification(title, { body, data: { url: safeUrl } })),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -74,7 +74,9 @@ function supportsWebPush(): boolean {
 
 async function getReadyRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration("/sw.js");
-  const registration = existing ?? (await navigator.serviceWorker.register("/sw.js"));
+  const registration =
+    existing ?? (await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }));
+  void registration.update().catch(() => undefined);
 
   if (registration.active) return registration;
 
@@ -420,6 +422,54 @@ export function NotificationSettings() {
     }
   }
 
+  async function testLocalNotification() {
+    if (isIOS && !isStandalone) {
+      toast.error("No iPhone, abra o Melfy pelo ícone no Ecrã Principal para testar notificações.");
+      return;
+    }
+    if (!supportsWebPush()) {
+      toast.error("Este navegador não suporta notificações.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      let result: NotificationPermission = Notification.permission;
+      if (result !== "granted") {
+        result = await Notification.requestPermission();
+      }
+      setPermission(result);
+      if (result !== "granted") {
+        throw new Error(
+          isIOS
+            ? "Permissão bloqueada. Vá a Definições do iPhone → Notificações → Melfy e ative Permitir Notificações."
+            : "Permissão de notificações bloqueada no navegador.",
+        );
+      }
+
+      const registration = await getReadyRegistration();
+      const iconUrl = new URL("/pwa-192x192.png", window.location.origin).href;
+      try {
+        await registration.showNotification("Melfy — alerta local", {
+          body: "Se vê este aviso, o seu iPhone está a permitir notificações do Melfy.",
+          icon: iconUrl,
+          tag: "melfy-local-test",
+          data: { url: "/inicio" },
+        });
+      } catch {
+        await registration.showNotification("Melfy — alerta local", {
+          body: "Se vê este aviso, o seu iPhone está a permitir notificações do Melfy.",
+          data: { url: "/inicio" },
+        });
+      }
+      toast.success("Alerta local disparado. Confirme se apareceu no topo do ecrã.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível mostrar o alerta local.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function sendTest() {
     setBusy(true);
     try {
@@ -437,7 +487,14 @@ export function NotificationSettings() {
         failed?: number;
         totalDevices?: number;
         errorStatuses?: number[];
+        mock?: boolean;
       } | null;
+
+      if (result?.mock) {
+        throw new Error(
+          "Este ambiente está em modo de demonstração e não envia notificações push reais. Use 'Testar alerta no ecrã' ou abra a app publicada.",
+        );
+      }
 
       if (!result || (result.sent ?? 0) === 0) {
         if ((result?.removed ?? 0) > 0) {
@@ -460,11 +517,28 @@ export function NotificationSettings() {
           );
         }
         throw new Error(
-          "Não foi possível entregar a notificação neste dispositivo. Verifique as definições de notificações e tente novamente.",
+          status
+            ? `O servidor de push recusou o envio (erro ${status}). Tente desativar e ativar novamente.`
+            : "Não foi possível entregar a notificação neste dispositivo. Verifique as definições e tente novamente.",
         );
       }
 
-      toast.success("Notificação de teste enviada para este dispositivo.");
+      if ((result.failed ?? 0) > 0) {
+        toast.warning(
+          `Enviado para ${result.sent} dispositivo(s), mas falhou em ${result.failed}. Atualize a subscrição no iPhone.`,
+        );
+        return;
+      }
+
+      if (typeof result.totalDevices === "number") {
+        toast.success(
+          "O servidor da Apple/push aceitou o envio. Se não aparecer, verifique Foco/Não Incomodar e Definições → Notificações → Melfy.",
+        );
+      } else {
+        toast.info(
+          "Pedido enviado ao servidor. Se não receber no iPhone, clique em 'Testar alerta no ecrã' para confirmar as permissões do iOS.",
+        );
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao enviar a notificação de teste.");
     } finally {
@@ -697,18 +771,32 @@ export function NotificationSettings() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+      <div className="flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-md text-xs text-muted-foreground">
-          Os avisos de vencimento usam as despesas fixas ativas registadas no Melfy.
+          {!VAPID_KEY
+            ? "As notificações push de servidor ainda não têm a chave VAPID configurada neste ambiente. Pode testar alertas locais no ecrã."
+            : "No iPhone, confirme também em Definições → Notificações → Melfy se as faixas estão ativas e o modo Foco desligado."}
         </p>
-        <Button
-          variant="outline"
-          className="min-h-11 w-full rounded-full sm:w-auto"
-          disabled={!deviceSubscribed || busy}
-          onClick={() => void sendTest()}
-        >
-          <Send className="mr-2 size-4" /> Enviar notificação de teste
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          {!needsIOSInstall && pushSupported && (
+            <Button
+              variant="outline"
+              className="min-h-11 w-full rounded-full sm:w-auto"
+              disabled={busy}
+              onClick={() => void testLocalNotification()}
+            >
+              <Bell className="mr-2 size-4" /> Testar alerta no ecrã
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="min-h-11 w-full rounded-full sm:w-auto"
+            disabled={!deviceSubscribed || busy}
+            onClick={() => void sendTest()}
+          >
+            <Send className="mr-2 size-4" /> Testar push (servidor)
+          </Button>
+        </div>
       </div>
     </section>
   );

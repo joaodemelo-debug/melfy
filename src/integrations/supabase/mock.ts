@@ -635,7 +635,13 @@ export function createMockSupabaseClient(): SupabaseClient<Database> {
       },
     },
     functions: {
-      async invoke() {
+      async invoke(name: string) {
+        if (name === "melfy-notifications") {
+          return {
+            data: { sent: 0, failed: 0, removed: 0, totalDevices: 0, mock: true },
+            error: null,
+          };
+        }
         return { data: { sent: 1, processed: 0, pending: 0 }, error: null };
       },
     },
