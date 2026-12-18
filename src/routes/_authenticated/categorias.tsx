@@ -1,10 +1,19 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Inbox, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -19,18 +30,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCategories, useDeleteRow, useSaveCategory, useTransactions } from "@/lib/data";
+import {
+  useCategories,
+  useDeleteRow,
+  useSaveCategory,
+  useTransactions,
+  type Category,
+} from "@/lib/data";
+import { emojiFor } from "@/lib/emoji";
 import { money, num } from "@/lib/format";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/categorias")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Categorias — Meu Financeiro" },
+      { title: "Categorias — Melfy" },
       { name: "description", content: "Organize as suas receitas e despesas por categoria." },
-      { property: "og:title", content: "Categorias — Meu Financeiro" },
+      { property: "og:title", content: "Categorias — Melfy" },
       {
         property: "og:description",
         content: "Organize as suas receitas e despesas por categoria.",
@@ -51,8 +68,11 @@ function CategoriesPage() {
   const [editId, setEditId] = useState<string | undefined>();
   const [name, setName] = useState("");
   const [formKind, setFormKind] = useState<"expense" | "income">("expense");
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
 
-  const list = categories.filter((c) => c.kind === kind);
+  const expenseCategories = categories.filter((c) => c.kind === "expense");
+  const incomeCategories = categories.filter((c) => c.kind === "income");
+  const list = kind === "expense" ? expenseCategories : incomeCategories;
 
   function openNew() {
     setEditId(undefined);
@@ -62,42 +82,120 @@ function CategoriesPage() {
   }
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Categorias"
-        subtitle="Total gasto e número de transações por categoria"
+        subtitle="Organize as suas receitas e despesas por categoria."
         action={
-          <Button className="gap-2" onClick={openNew}>
+          <Button
+            onClick={openNew}
+            className="min-h-11 gap-2 rounded-xl px-5 font-bold whitespace-nowrap shrink-0"
+          >
             <Plus className="size-4" /> Nova categoria
           </Button>
         }
       />
 
-      <Tabs value={kind} onValueChange={(v) => setKind(v as "expense" | "income")}>
-        <TabsList>
-          <TabsTrigger value="expense">Despesas</TabsTrigger>
-          <TabsTrigger value="income">Receitas</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div
+        role="tablist"
+        aria-label="Tipo de categoria"
+        className="flex flex-wrap items-center gap-3"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === "expense"}
+          onClick={() => setKind("expense")}
+          className={cn(
+            "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-5 text-sm font-bold whitespace-nowrap shrink-0 transition-all",
+            kind === "expense"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "border border-[var(--border-hairline)] bg-[var(--surface-glass)] text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <ArrowDownLeft className="size-4" />
+          <span>Despesas</span>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              kind === "expense" ? "text-primary-foreground/80" : "text-muted-foreground",
+            )}
+          >
+            ({expenseCategories.length})
+          </span>
+        </button>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((c) => {
-          const rows = transactions.filter((t) => t.category_id === c.id);
-          const total = rows.reduce((s, t) => s + num(t.amount), 0);
-          return (
-            <div key={c.id} className="rounded-xl border bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{c.name}</p>
-                  <p className="tnum mt-1 text-sm text-muted-foreground">
-                    {money(total)} · {rows.length} transação(ões)
-                  </p>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === "income"}
+          onClick={() => setKind("income")}
+          className={cn(
+            "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-5 text-sm font-bold whitespace-nowrap shrink-0 transition-all",
+            kind === "income"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "border border-[var(--border-hairline)] bg-[var(--surface-glass)] text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <ArrowUpRight className="size-4" />
+          <span>Receitas</span>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              kind === "income" ? "text-primary-foreground/80" : "text-muted-foreground",
+            )}
+          >
+            ({incomeCategories.length})
+          </span>
+        </button>
+      </div>
+
+      {list.length === 0 ? (
+        <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-hairline)] px-4 py-12 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-muted-foreground">
+            <Inbox className="size-6" />
+          </span>
+          <h2 className="mt-4 text-base font-bold text-foreground">
+            {kind === "expense" ? "Nenhuma categoria de despesa" : "Nenhuma categoria de receita"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
+            Adicione a sua primeira categoria para classificar os movimentos.
+          </p>
+          <Button onClick={openNew} className="mt-5 gap-2 rounded-xl font-bold">
+            <Plus className="size-4" /> Nova categoria
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((c) => {
+            const rows = transactions.filter((t) => t.category_id === c.id);
+            const total = rows.reduce((s, t) => s + num(t.amount), 0);
+            const categoryEmoji = emojiFor("", c.name, c.kind);
+            return (
+              <div
+                key={c.id}
+                className="melfy-glass-card flex items-start justify-between gap-3 transition-transform hover:-translate-y-0.5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className="grid size-11 shrink-0 place-items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-lg"
+                    aria-hidden="true"
+                  >
+                    {categoryEmoji}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-foreground">{c.name}</p>
+                    <p className="melfy-amount mt-1 text-xs text-muted-foreground">
+                      {money(total)} · {rows.length}{" "}
+                      {rows.length === 1 ? "movimento" : "movimentos"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label="Editar"
+                    aria-label={`Editar ${c.name}`}
                     onClick={() => {
                       setEditId(c.id);
                       setName(c.name);
@@ -110,24 +208,24 @@ function CategoriesPage() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    aria-label="Eliminar"
-                    className="text-destructive"
+                    aria-label={`Eliminar ${c.name}`}
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => {
                       if (rows.length > 0) {
-                        toast.error("Esta categoria tem transações associadas.");
+                        toast.error("Esta categoria tem movimentações associadas.");
                         return;
                       }
-                      del.mutate(c.id);
+                      setDeleteTarget(c);
                     }}
                   >
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -137,11 +235,20 @@ function CategoriesPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="cat-name">Nome</Label>
-              <Input id="cat-name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input
+                id="cat-name"
+                value={name}
+                maxLength={50}
+                placeholder="Ex.: Supermercado, Salário"
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
               <Label>Tipo</Label>
-              <Select value={formKind} onValueChange={(v) => setFormKind(v as "expense" | "income")}>
+              <Select
+                value={formKind}
+                onValueChange={(v) => setFormKind(v as "expense" | "income")}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -161,6 +268,7 @@ function CategoriesPage() {
               onClick={async () => {
                 await save.mutateAsync({ id: editId, name: name.trim(), kind: formKind });
                 toast.success("Categoria guardada.");
+                setKind(formKind);
                 setOpen(false);
               }}
             >
@@ -169,6 +277,31 @@ function CategoriesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminar categoria?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A categoria &ldquo;{deleteTarget?.name}&rdquo; será removida da sua lista.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!deleteTarget) return;
+                await del.mutateAsync(deleteTarget.id);
+                toast.success("Categoria eliminada.");
+                setDeleteTarget(null);
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

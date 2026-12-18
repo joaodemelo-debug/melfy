@@ -464,8 +464,9 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
             <div>
               <h2 className="font-bold">Apagar dados</h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                Remove permanentemente todos os seus movimentos, contas, orçamentos, despesas fixas,
-                empréstimos, metas, categorias e registos de demonstração. A sua conta e subscrição
+                Remove permanentemente os seus movimentos, contas adicionais, orçamentos, despesas
+                fixas, empréstimos, metas, categorias personalizadas e registos de demonstração. As
+                categorias nativas da aplicação, a carteira principal, a sua conta e a subscrição
                 permanecem intactas.
               </p>
             </div>
@@ -482,11 +483,12 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Apagar todos os dados?</AlertDialogTitle>
+                <AlertDialogTitle>Apagar dados da conta?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Esta ação é irreversível e vai eliminar todos os registos inseridos por si e os
-                  dados de demonstração (movimentos, contas, orçamentos, despesas fixas,
-                  empréstimos, categorias e comprovativos).
+                  Esta ação é irreversível e vai eliminar os registos inseridos por si e os dados de
+                  demonstração (movimentos, contas adicionais, orçamentos, despesas fixas,
+                  empréstimos, categorias criadas por si e comprovativos), mantendo as categorias
+                  nativas e a carteira principal.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -499,7 +501,9 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
                     try {
                       await clearData.mutateAsync();
                       setConfirmClearOpen(false);
-                      toast.success("Todos os dados foram apagados.");
+                      toast.success(
+                        "Os seus dados foram apagados e os dados nativos foram mantidos.",
+                      );
                     } catch (error) {
                       toast.error(
                         error instanceof Error

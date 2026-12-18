@@ -54,7 +54,7 @@ const NAV_GROUPS = [
   {
     label: "Gestão",
     items: [
-      { to: "/contas", label: "Contas e Carteiras", icon: Landmark },
+      { to: "/contas", label: "Contas e Cartões", icon: Landmark },
       { to: "/categorias", label: "Categorias", icon: Tags },
       { to: "/casa", label: "Despesas Fixas", icon: House },
     ],

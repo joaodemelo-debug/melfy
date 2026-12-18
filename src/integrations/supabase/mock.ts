@@ -73,7 +73,7 @@ function createInitialTables(): Record<string, Row[]> {
         user_id: MOCK_USER_ID,
         name: "Salário",
         kind: "income",
-        is_demo: true,
+        is_demo: false,
         created_at: ts,
         updated_at: ts,
       },
@@ -82,7 +82,7 @@ function createInitialTables(): Record<string, Row[]> {
         user_id: MOCK_USER_ID,
         name: "Alimentação",
         kind: "expense",
-        is_demo: true,
+        is_demo: false,
         created_at: ts,
         updated_at: ts,
       },
@@ -91,7 +91,7 @@ function createInitialTables(): Record<string, Row[]> {
         user_id: MOCK_USER_ID,
         name: "Transporte",
         kind: "expense",
-        is_demo: true,
+        is_demo: false,
         created_at: ts,
         updated_at: ts,
       },
@@ -349,6 +349,15 @@ class MockQueryBuilder {
 
   in(col: string, vals: unknown[]) {
     this.filters.push((row) => vals.includes(row[col]));
+    return this;
+  }
+
+  not(col: string, operator: string, val: unknown) {
+    if (operator === "is" && val === null) {
+      this.filters.push((row) => row[col] !== null && row[col] !== undefined);
+    } else if (operator === "eq") {
+      this.filters.push((row) => row[col] !== val);
+    }
     return this;
   }
 

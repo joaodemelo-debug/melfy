@@ -1,5 +1,4 @@
-import { UpgradeButton } from "@/components/upgrade-notice";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
@@ -7,6 +6,8 @@ import {
   Check,
   ChevronDown,
   CreditCard,
+  DollarSign,
+  Inbox,
   Pencil,
   Plus,
   Search,
@@ -15,12 +16,20 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/page-header";
 import { InstitutionMark, MOZAMBIQUE_INSTITUTIONS } from "@/components/institution-mark";
+import { PageHeader } from "@/components/page-header";
+import { UpgradeButton } from "@/components/upgrade-notice";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +38,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -36,6 +47,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { isCardAccount, partitionAccountsAndCards } from "@/lib/accounts";
 import {
   ACCOUNT_TYPES,
   accountBalances,
@@ -48,78 +61,171 @@ import {
   useTransfer,
   type Account,
 } from "@/lib/data";
-import { money, todayISO } from "@/lib/format";
+import { todayISO } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/contas")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Contas e carteiras — Meu Financeiro" },
-      { name: "description", content: "Saldos de M-Pesa, e-Mola, bancos e dinheiro em mão." },
-      { property: "og:title", content: "Contas e carteiras — Meu Financeiro" },
+      { title: "Contas e Cartões — Melfy" },
+      {
+        name: "description",
+        content: "Gerencie as suas contas, carteiras móveis, bancos e cartões.",
+      },
+      { property: "og:title", content: "Contas e Cartões — Melfy" },
       {
         property: "og:description",
-        content: "Saldos de M-Pesa, e-Mola, bancos e dinheiro em mão.",
+        content: "Gerencie as suas contas, carteiras móveis, bancos e cartões.",
       },
     ],
   }),
   component: AccountsPage,
 });
 
-const ACCOUNT_KIND_OPTIONS = [
+const ACCOUNT_ONLY_KIND_OPTIONS = [
   { id: "corrente", label: "Conta corrente" },
   { id: "poupanca", label: "Conta poupança" },
   { id: "carteira_movel", label: "Carteira móvel" },
-  { id: "cartao", label: "Cartão" },
   { id: "dinheiro", label: "Dinheiro em mão" },
   { id: "outro", label: "Outra" },
 ] as const;
 
+const ALL_KIND_LABELS: Record<string, string> = {
+  corrente: "Conta corrente",
+  poupanca: "Conta poupança",
+  carteira_movel: "Carteira móvel",
+  cartao: "Cartão",
+  dinheiro: "Dinheiro em mão",
+  outro: "Outra",
+};
+
+type AccountsTab = "contas" | "cartoes";
+
 function AccountsPage() {
   const hidden = usePrivacy();
-  const { data: accounts = [] } = useAccounts();
+  const { data: allAccounts = [] } = useAccounts();
   const { data: txs = [] } = useTransactions();
   const { data: payments = [] } = useLoanPayments();
   const { can, accountLimit } = usePlan();
   const remove = useDeleteRow("accounts");
-  const [edit, setEdit] = useState<{ open: boolean; account?: Account | undefined }>({
-    open: false,
-  });
+
+  const [activeTab, setActiveTab] = useState<AccountsTab>("contas");
+  const [edit, setEdit] = useState<{
+    open: boolean;
+    account?: Account | undefined;
+    presetKind?: "account" | "card";
+  }>({ open: false });
   const [transferOpen, setTransferOpen] = useState(false);
-  const balances = accountBalances(accounts, txs, payments);
-  const total = [...balances.values()].reduce((s, v) => s + v, 0);
-  const atLimit = accounts.length >= accountLimit;
+  const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
+
+  const balances = accountBalances(allAccounts, txs, payments);
+  const { accounts: regularAccounts, cards } = partitionAccountsAndCards(allAccounts);
+
+  const displayedItems = activeTab === "contas" ? regularAccounts : cards;
+  const tabTotal = displayedItems.reduce((sum, item) => sum + (balances.get(item.id) ?? 0), 0);
+  const atLimit = allAccounts.length >= accountLimit;
+
+  function openNewForActiveTab() {
+    if (atLimit) {
+      toast.info("O plano Free permite até 2 contas ou cartões. Veja os planos para mais.");
+      return;
+    }
+    setEdit({
+      open: true,
+      presetKind: activeTab === "cartoes" ? "card" : "account",
+    });
+  }
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="Contas e carteiras"
-        subtitle={`Total em todas as contas: ${fmtMoney(total, hidden)}`}
+        title="Contas e Cartões"
+        subtitle={
+          activeTab === "contas"
+            ? `Gerencie as suas contas bancárias e carteiras · Total: ${fmtMoney(tabTotal, hidden)}`
+            : `Gerencie os seus cartões registados · Total: ${fmtMoney(tabTotal, hidden)}`
+        }
         action={
-          <div className="flex gap-2">
-            {can("transfers") && accounts.length > 1 && (
-              <Button variant="outline" className="gap-2" onClick={() => setTransferOpen(true)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {can("transfers") && allAccounts.length > 1 && (
+              <Button
+                variant="outline"
+                className="min-h-11 gap-2 rounded-xl whitespace-nowrap shrink-0"
+                onClick={() => setTransferOpen(true)}
+              >
                 <ArrowLeftRight className="size-4" /> Transferir
               </Button>
             )}
             <Button
-              className="gap-2"
-              onClick={() =>
-                atLimit
-                  ? toast.info("O plano Free permite até 2 contas. Veja os planos para mais.")
-                  : setEdit({ open: true })
-              }
+              onClick={openNewForActiveTab}
+              className="min-h-11 gap-2 rounded-xl px-5 font-bold whitespace-nowrap shrink-0"
             >
-              <Plus className="size-4" /> Nova conta
+              <Plus className="size-4" />
+              {activeTab === "cartoes" ? "Novo cartão" : "Nova conta"}
             </Button>
           </div>
         }
       />
 
+      <div
+        role="tablist"
+        aria-label="Filtrar entre contas e cartões"
+        className="flex flex-wrap items-center gap-3"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "contas"}
+          onClick={() => setActiveTab("contas")}
+          className={cn(
+            "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-5 text-sm font-bold whitespace-nowrap shrink-0 transition-all",
+            activeTab === "contas"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "border border-[var(--border-hairline)] bg-[var(--surface-glass)] text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <DollarSign className="size-4" />
+          <span>Contas</span>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              activeTab === "contas" ? "text-primary-foreground/80" : "text-muted-foreground",
+            )}
+          >
+            ({regularAccounts.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "cartoes"}
+          onClick={() => setActiveTab("cartoes")}
+          className={cn(
+            "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-5 text-sm font-bold whitespace-nowrap shrink-0 transition-all",
+            activeTab === "cartoes"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "border border-[var(--border-hairline)] bg-[var(--surface-glass)] text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <CreditCard className="size-4" />
+          <span>Cartões</span>
+          <span
+            className={cn(
+              "text-xs tabular-nums",
+              activeTab === "cartoes" ? "text-primary-foreground/80" : "text-muted-foreground",
+            )}
+          >
+            ({cards.length})
+          </span>
+        </button>
+      </div>
+
       {atLimit && !can("multi_accounts") && (
-        <p className="mb-4 rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-          🔒 Precisa de mais de 2 contas? O plano Avançado permite contas ilimitadas e
+        <p className="rounded-xl border border-dashed border-[var(--border-hairline)] px-4 py-3 text-sm text-muted-foreground">
+          🔒 Precisa de mais de 2 contas ou cartões? O plano Avançado permite registos ilimitados e
           transferências.{" "}
           <UpgradeButton size="sm" variant="outline" className="ml-2">
             Fazer upgrade
@@ -127,88 +233,142 @@ function AccountsPage() {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {accounts.map((a) => (
-          <div
-            key={a.id}
-            className="melfy-digital-card min-h-[190px] text-white shadow-xl"
-            style={
-              {
-                background: `linear-gradient(135deg, ${a.account_color ?? "#166534"}, #09130c 115%)`,
-                "--card-glow": a.account_color ?? "rgba(34, 197, 94, 0.45)",
-              } as React.CSSProperties
-            }
-          >
-            <div className="relative flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15">
-                  <InstitutionMark institution={a.institution ?? a.type} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{a.name}</p>
-                  <p className="text-xs text-white/70">
-                    {ACCOUNT_KIND_OPTIONS.find((option) => option.id === a.type)?.label ??
-                      ACCOUNT_TYPES[a.type]?.label ??
-                      a.type}
-                    {a.is_savings ? " · Poupança" : ""}
+      {displayedItems.length === 0 ? (
+        <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-hairline)] px-4 py-12 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-muted-foreground">
+            {activeTab === "cartoes" ? (
+              <CreditCard className="size-6" />
+            ) : (
+              <Inbox className="size-6" />
+            )}
+          </span>
+          <h2 className="mt-4 text-base font-bold text-foreground">
+            {activeTab === "cartoes" ? "Nenhum cartão registado" : "Nenhuma conta registada"}
+          </h2>
+          <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
+            {activeTab === "cartoes"
+              ? "Adicione o seu primeiro cartão para acompanhar os gastos e o saldo."
+              : "Adicione a sua primeira conta para acompanhar o saldo."}
+          </p>
+          <Button onClick={openNewForActiveTab} className="mt-5 gap-2 rounded-xl font-bold">
+            <Plus className="size-4" />
+            {activeTab === "cartoes" ? "Novo cartão" : "Nova conta"}
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {displayedItems.map((a) => (
+            <div
+              key={a.id}
+              className="melfy-digital-card min-h-[190px] text-white shadow-xl"
+              style={
+                {
+                  background: `linear-gradient(135deg, ${a.account_color ?? "#166534"}, #09130c 115%)`,
+                  "--card-glow": a.account_color ?? "rgba(34, 197, 94, 0.45)",
+                } as CSSProperties
+              }
+            >
+              <div className="relative flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15">
+                    <InstitutionMark institution={a.institution ?? a.type} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{a.name}</p>
+                    <p className="text-xs text-white/70">
+                      {ALL_KIND_LABELS[a.type] ?? ACCOUNT_TYPES[a.type]?.label ?? a.type}
+                      {a.is_savings ? " · Poupança" : ""}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Editar"
+                    className="melfy-card-glass-btn cursor-pointer"
+                    onClick={() =>
+                      setEdit({
+                        open: true,
+                        account: a,
+                        presetKind: isCardAccount(a) ? "card" : "account",
+                      })
+                    }
+                  >
+                    <Pencil className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Eliminar"
+                    className="melfy-card-glass-btn cursor-pointer"
+                    onClick={() => setDeleteTarget(a)}
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="relative mt-7 flex items-end justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
+                    {isCardAccount(a) ? "Saldo / limite" : "Saldo disponível"}
+                  </p>
+                  <p className="melfy-amount mt-1 text-2xl font-extrabold">
+                    {fmtMoney(balances.get(a.id) ?? 0, hidden)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs tracking-[0.18em] text-white/65">•••• ••••</p>
+                  <p className="mt-1 text-xs font-semibold text-white/85">
+                    {a.account_number ? a.account_number.slice(-4) : "MELFY"}
                   </p>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Editar"
-                  className="melfy-card-glass-btn cursor-pointer"
-                  onClick={() => setEdit({ open: true, account: a })}
-                >
-                  <Pencil className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Eliminar"
-                  className="melfy-card-glass-btn cursor-pointer"
-                  onClick={async () => {
-                    if (!confirm(`Eliminar a conta "${a.name}"? As movimentações ficam sem conta.`))
-                      return;
-                    await remove.mutateAsync(a.id);
-                    toast.success("Conta eliminada.");
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
             </div>
-            <div className="relative mt-7 flex items-end justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
-                  Saldo disponível
-                </p>
-                <p className="melfy-amount mt-1 text-2xl font-extrabold">
-                  {fmtMoney(balances.get(a.id) ?? 0, hidden)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs tracking-[0.18em] text-white/65">•••• ••••</p>
-                <p className="mt-1 text-xs font-semibold text-white/85">
-                  {a.account_number ? a.account_number.slice(-4) : "MELFY"}
-                </p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <AccountDialog
-        key={`${edit.account?.id ?? "new"}-${String(edit.open)}`}
+        key={`${edit.account?.id ?? "new"}-${edit.presetKind ?? "account"}-${String(edit.open)}`}
         state={edit}
         onClose={() => setEdit({ open: false })}
+        onSavedKind={(savedKind) => setActiveTab(savedKind === "card" ? "cartoes" : "contas")}
       />
+
       <TransferDialog
         key={String(transferOpen)}
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
-        accounts={accounts}
+        accounts={allAccounts}
       />
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deleteTarget && isCardAccount(deleteTarget) ? "Eliminar cartão?" : "Eliminar conta?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem a certeza que pretende eliminar &ldquo;{deleteTarget?.name}&rdquo;? As
+              movimentações associadas permanecerão no histórico sem conta ligada.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!deleteTarget) return;
+                const wasCard = isCardAccount(deleteTarget);
+                await remove.mutateAsync(deleteTarget.id);
+                toast.success(wasCard ? "Cartão eliminado." : "Conta eliminada.");
+                setDeleteTarget(null);
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -217,34 +377,41 @@ export function AccountDialog({
   state,
   onClose,
   presetSavings = false,
+  onSavedKind,
 }: {
-  state: { open: boolean; account?: Account | undefined };
+  state: { open: boolean; account?: Account | undefined; presetKind?: "account" | "card" };
   onClose: () => void;
   presetSavings?: boolean;
+  onSavedKind?: (kind: "account" | "card") => void;
 }) {
   const save = useSaveAccount();
   const a = state.account;
+  const isCardMode = a ? isCardAccount(a) : state.presetKind === "card";
+
   const [name, setName] = useState(a?.name ?? (presetSavings ? "Cofre de poupança" : ""));
-  const [type, setType] = useState(a?.type ?? "carteira_movel");
+  const [type, setType] = useState(a?.type ?? (isCardMode ? "cartao" : "carteira_movel"));
   const [initial, setInitial] = useState(a ? String(a.initial_balance) : "0");
   const [isSavings, setIsSavings] = useState(a?.is_savings ?? presetSavings);
   const [institution, setInstitution] = useState(
     a?.institution ??
-      (a?.type === "emola"
-        ? "emola"
-        : a?.type === "mkesh"
-          ? "mkesh"
-          : a?.type === "dinheiro"
-            ? "cash"
-            : a?.type === "banco"
-              ? "other"
-              : "mpesa"),
+      (isCardMode
+        ? "bim"
+        : a?.type === "emola"
+          ? "emola"
+          : a?.type === "mkesh"
+            ? "mkesh"
+            : a?.type === "dinheiro"
+              ? "cash"
+              : a?.type === "banco"
+                ? "other"
+                : "mpesa"),
   );
   const [accountNumber, setAccountNumber] = useState(a?.account_number ?? "");
-  const [color, setColor] = useState(a?.account_color ?? "#e31b36");
-  const [icon, setIcon] = useState(a?.account_icon ?? "wallet");
+  const [color, setColor] = useState(a?.account_color ?? (isCardMode ? "#bd1744" : "#e31b36"));
+  const [icon, setIcon] = useState(a?.account_icon ?? (isCardMode ? "card" : "wallet"));
   const [query, setQuery] = useState("");
   const [bankPickerOpen, setBankPickerOpen] = useState(false);
+
   const selected =
     MOZAMBIQUE_INSTITUTIONS.find((bank) => bank.id === institution) ?? MOZAMBIQUE_INSTITUTIONS[12];
   const matches = MOZAMBIQUE_INSTITUTIONS.filter((bank) =>
@@ -258,11 +425,14 @@ export function AccountDialog({
       MOZAMBIQUE_INSTITUTIONS.find((item) => item.id === id) ?? MOZAMBIQUE_INSTITUTIONS[12];
     setInstitution(bank.id);
     setColor(bank.color);
-    if (!name.trim() || MOZAMBIQUE_INSTITUTIONS.some((item) => item.name === name))
-      setName(bank.name);
-    if (bank.kind === "mobile") setType("carteira_movel");
-    else if (bank.kind === "cash") setType("dinheiro");
-    else if (bank.kind === "bank") setType("corrente");
+    if (!name.trim() || MOZAMBIQUE_INSTITUTIONS.some((item) => item.name === name)) {
+      setName(isCardMode ? `Cartão ${bank.name}` : bank.name);
+    }
+    if (!isCardMode) {
+      if (bank.kind === "mobile") setType("carteira_movel");
+      else if (bank.kind === "cash") setType("dinheiro");
+      else if (bank.kind === "bank") setType("corrente");
+    }
     setBankPickerOpen(false);
     setQuery("");
   }
@@ -270,22 +440,26 @@ export function AccountDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error("Indique o nome da conta.");
+      toast.error(isCardMode ? "Indique o nome do cartão." : "Indique o nome da conta.");
       return;
     }
+    const finalType = isCardMode ? "cartao" : type === "cartao" ? "corrente" : type;
+    const finalIcon = isCardMode ? "card" : icon === "card" ? "wallet" : icon;
+
     try {
       await save.mutateAsync({
         id: a?.id,
         name: name.trim(),
-        type,
+        type: finalType,
         initial_balance: Number(initial.replace(/\s/g, "").replace(",", ".")) || 0,
-        is_savings: isSavings,
+        is_savings: isCardMode ? false : isSavings,
         institution,
         account_number: accountNumber.trim() || null,
         account_color: color,
-        account_icon: icon,
+        account_icon: finalIcon,
       });
-      toast.success("Conta guardada.");
+      toast.success(isCardMode ? "Cartão guardado." : "Conta guardada.");
+      onSavedKind?.(isCardMode ? "card" : "account");
       onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
@@ -296,9 +470,19 @@ export function AccountDialog({
     <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{a ? "Editar conta" : "Adicionar conta ou carteira"}</DialogTitle>
+          <DialogTitle>
+            {a
+              ? isCardMode
+                ? "Editar cartão"
+                : "Editar conta"
+              : isCardMode
+                ? "Adicionar cartão"
+                : "Adicionar conta ou carteira"}
+          </DialogTitle>
           <DialogDescription>
-            Organize os seus bancos, carteiras móveis e cartões num só lugar.
+            {isCardMode
+              ? "Registe um cartão bancário ou virtual para acompanhar movimentos e saldo."
+              : "Organize as suas contas bancárias, carteiras móveis e dinheiro em mão."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -353,34 +537,42 @@ export function AccountDialog({
               </div>
             )}
           </div>
+
           <div className="space-y-1.5">
-            <Label htmlFor="acc-name">Nome da conta</Label>
+            <Label htmlFor="acc-name">{isCardMode ? "Nome do cartão" : "Nome da conta"}</Label>
             <Input
               id="acc-name"
               value={name}
               maxLength={60}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: M-Pesa pessoal, BCI salário"
+              placeholder={
+                isCardMode ? "Ex.: Cartão BCI, Millennium Gold" : "Ex.: M-Pesa pessoal, BCI salário"
+              }
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+
+          <div className={cn("grid gap-4", !isCardMode && "sm:grid-cols-2")}>
+            {!isCardMode && (
+              <div className="space-y-1.5">
+                <Label>Tipo de conta</Label>
+                <Select value={type} onValueChange={setType}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione o tipo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ACCOUNT_ONLY_KIND_OPTIONS.map((option) => (
+                      <SelectItem key={option.id} value={option.id}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1.5">
-              <Label>Tipo de conta</Label>
-              <Select value={type} onValueChange={setType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione o tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ACCOUNT_KIND_OPTIONS.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="acc-initial">Saldo inicial (MZN)</Label>
+              <Label htmlFor="acc-initial">
+                {isCardMode ? "Saldo / limite inicial (MZN)" : "Saldo inicial (MZN)"}
+              </Label>
               <Input
                 id="acc-initial"
                 inputMode="decimal"
@@ -391,22 +583,28 @@ export function AccountDialog({
               />
             </div>
           </div>
+
           <div className="space-y-1.5">
-            <Label htmlFor="acc-number">NIB / número de conta (opcional)</Label>
+            <Label htmlFor="acc-number">
+              {isCardMode
+                ? "Últimos 4 dígitos do cartão (opcional)"
+                : "NIB / número de conta (opcional)"}
+            </Label>
             <Input
               id="acc-number"
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder="Digite o NIB ou número de conta"
+              placeholder={isCardMode ? "Ex.: 4821" : "Digite o NIB ou número de conta"}
               maxLength={50}
               autoComplete="off"
             />
             <p className="text-xs text-muted-foreground">
-              O número completo não aparece nos cartões da lista.
+              Apenas os últimos 4 dígitos ficam visíveis no cartão.
             </p>
           </div>
+
           <div className="space-y-2 rounded-2xl border p-3">
-            <Label>Cor e ícone da conta</Label>
+            <Label>{isCardMode ? "Cor do cartão" : "Cor e ícone da conta"}</Label>
             <div className="flex flex-wrap items-center gap-2">
               {[
                 "#e31b36",
@@ -443,41 +641,47 @@ export function AccountDialog({
                 className="size-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
               />
             </div>
-            <div className="flex gap-2">
-              {[
-                { id: "wallet", label: "Carteira", Icon: Wallet },
-                { id: "bank", label: "Banco", Icon: Building2 },
-                { id: "mobile", label: "Móvel", Icon: Smartphone },
-                { id: "card", label: "Cartão", Icon: CreditCard },
-              ].map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setIcon(id)}
-                  aria-pressed={icon === id}
-                  className={
-                    "flex flex-1 flex-col items-center gap-1 rounded-xl border p-2 text-xs " +
-                    (icon === id
-                      ? "border-primary bg-accent text-accent-foreground"
-                      : "border-border hover:bg-muted")
-                  }
-                >
-                  <Icon className="size-4" />
-                  {label}
-                </button>
-              ))}
+
+            {!isCardMode && (
+              <div className="flex gap-2">
+                {[
+                  { id: "wallet", label: "Carteira", Icon: Wallet },
+                  { id: "bank", label: "Banco", Icon: Building2 },
+                  { id: "mobile", label: "Móvel", Icon: Smartphone },
+                ].map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setIcon(id)}
+                    aria-pressed={icon === id}
+                    className={
+                      "flex flex-1 flex-col items-center gap-1 rounded-xl border p-2 text-xs " +
+                      (icon === id
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border hover:bg-muted")
+                    }
+                  >
+                    <Icon className="size-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {!isCardMode && (
+            <div className="flex items-center justify-between rounded-xl border px-3 py-3">
+              <span className="text-sm">🐷 Conta de poupança</span>
+              <Switch checked={isSavings} onCheckedChange={setIsSavings} />
             </div>
-          </div>
-          <div className="flex items-center justify-between rounded-xl border px-3 py-3">
-            <span className="text-sm">🐷 Conta de poupança</span>
-            <Switch checked={isSavings} onCheckedChange={setIsSavings} />
-          </div>
+          )}
+
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancelar
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "A guardar…" : "Guardar conta"}
+              {save.isPending ? "A guardar…" : isCardMode ? "Guardar cartão" : "Guardar conta"}
             </Button>
           </DialogFooter>
         </form>

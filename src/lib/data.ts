@@ -10,6 +10,11 @@ import {
   type Feature,
   type PlanId,
 } from "./plans";
+import {
+  NATIVE_ACCOUNT,
+  partitionAccountsForClear,
+  partitionCategoriesForClear,
+} from "./native-data";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
@@ -270,20 +275,22 @@ export function useClearUserData() {
     mutationFn: async () => {
       const user_id = await uid();
 
-      const [{ data: txPhotos }, { data: loanPhotos }] = await Promise.all([
-        supabase
-          .from("transactions")
-          .select("image_path")
-          .eq("user_id", user_id)
-          .not("image_path", "is", null),
-        supabase
-          .from("loan_payments")
-          .select("image_path")
-          .eq("user_id", user_id)
-          .not("image_path", "is", null),
+      const [
+        { data: txPhotos },
+        { data: loanPhotos },
+        { data: existingCategories, error: catReadError },
+        { data: existingAccounts, error: accReadError },
+      ] = await Promise.all([
+        supabase.from("transactions").select("image_path").eq("user_id", user_id),
+        supabase.from("loan_payments").select("image_path").eq("user_id", user_id),
+        supabase.from("categories").select("id,name,kind").eq("user_id", user_id),
+        supabase.from("accounts").select("id,name").eq("user_id", user_id),
       ]);
 
-      const tables = [
+      if (catReadError) throw new Error(catReadError.message);
+      if (accReadError) throw new Error(accReadError.message);
+
+      const activityTables = [
         "loan_payments",
         "loans",
         "transactions",
@@ -292,12 +299,65 @@ export function useClearUserData() {
         "budgets",
         "household_bills",
         "savings_goals",
-        "accounts",
-        "categories",
       ] as const;
 
-      for (const table of tables) {
+      for (const table of activityTables) {
         const { error } = await supabase.from(table).delete().eq("user_id", user_id);
+        if (error) throw new Error(error.message);
+      }
+
+      const { deleteIds: customAccountIds, nativeAccount } = partitionAccountsForClear(
+        existingAccounts ?? [],
+      );
+      if (customAccountIds.length > 0) {
+        const { error } = await supabase
+          .from("accounts")
+          .delete()
+          .eq("user_id", user_id)
+          .in("id", customAccountIds);
+        if (error) throw new Error(error.message);
+      }
+
+      if (nativeAccount) {
+        const { error } = await supabase
+          .from("accounts")
+          .update({ initial_balance: 0, is_demo: false })
+          .eq("id", nativeAccount.id)
+          .eq("user_id", user_id);
+        if (error) throw new Error(error.message);
+      } else {
+        const { error } = await supabase.from("accounts").insert({
+          user_id,
+          name: NATIVE_ACCOUNT.name,
+          type: NATIVE_ACCOUNT.type,
+          initial_balance: NATIVE_ACCOUNT.initial_balance,
+          is_savings: NATIVE_ACCOUNT.is_savings,
+          is_demo: false,
+        });
+        if (error) throw new Error(error.message);
+      }
+
+      const { deleteIds: customCategoryIds, missingSeeds } = partitionCategoriesForClear(
+        existingCategories ?? [],
+      );
+      if (customCategoryIds.length > 0) {
+        const { error } = await supabase
+          .from("categories")
+          .delete()
+          .eq("user_id", user_id)
+          .in("id", customCategoryIds);
+        if (error) throw new Error(error.message);
+      }
+
+      if (missingSeeds.length > 0) {
+        const { error } = await supabase.from("categories").insert(
+          missingSeeds.map((seed) => ({
+            user_id,
+            name: seed.name,
+            kind: seed.kind,
+            is_demo: false,
+          })),
+        );
         if (error) throw new Error(error.message);
       }
 
