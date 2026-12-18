@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
           const when = due === today ? "today" : due === tomorrow ? "tomorrow" : null;
           if (!when) continue;
           const isToday = when === "today";
-          const msg = isToday ? `Vencimento hoje! Não se esqueça de pagar ${bill.name} (${Number(bill.amount).toLocaleString("pt-PT")} MT).` : `Atenção: A sua conta de ${bill.name} no valor de ${Number(bill.amount).toLocaleString("pt-PT")} MT vence amanhã (dia ${bill.due_day}).`;
+          const msg = isToday ? `Vencimento hoje! Não se esqueça de pagar ${bill.name} (${Number(bill.amount).toLocaleString("pt-PT")} MZN).` : `Atenção: A sua conta de ${bill.name} no valor de ${Number(bill.amount).toLocaleString("pt-PT")} MZN vence amanhã (dia ${bill.due_day}).`;
           await deliver(pref.user_id, { title: isToday ? "Conta fixa vence hoje" : "Conta fixa vence amanhã", body: msg, url: "/casa", tag: `bill-${bill.id}` }, `bill:${bill.id}:${due}:${when}`);
           processed++;
         }

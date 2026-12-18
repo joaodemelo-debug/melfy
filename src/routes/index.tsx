@@ -145,7 +145,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Qual é a diferença entre o plano Free e o Avançado?",
-    a: "O plano Free (0 MT) inclui registos ilimitados de entradas e despesas, até 2 contas financeiras, 3 despesas fixas e orçamento mensal geral. O plano Avançado (279 MT/mês ou 2.799 MT/ano) desbloqueia contas e despesas fixas ilimitadas, transferências entre contas, comprovativos em foto, orçamentos por categoria e Melfy Connect.",
+    a: "O plano Free (0 MZN) inclui registos ilimitados de entradas e despesas, até 2 contas financeiras, 3 despesas fixas e orçamento mensal geral. O plano Avançado (279 MZN/mês ou 2.799 MZN/ano) desbloqueia contas e despesas fixas ilimitadas, transferências entre contas, comprovativos em foto, orçamentos por categoria e Melfy Connect.",
   },
   {
     q: "Posso usar no telemóvel e no computador?",
@@ -173,7 +173,7 @@ function DeviceShowcase({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <p className="text-xs font-semibold text-primary">Pré-visualização da app</p>
-          <p className="text-sm font-bold text-foreground">Painel Melfy · Metical (MT)</p>
+          <p className="text-sm font-bold text-foreground">Painel Melfy · Metical (MZN)</p>
         </div>
         <div role="tablist" aria-label="Vistas da aplicação" className="melfy-segmented !p-1">
           {PREVIEW_TABS.map((item) => {
@@ -207,7 +207,7 @@ function DeviceShowcase({
               <div>
                 <p className="text-xs font-medium text-emerald-50/85">Saldo consolidado</p>
                 <p className="melfy-amount mt-1 text-3xl font-extrabold tracking-tight">
-                  48.250<span className="text-lg font-bold text-white/70">,00 MT</span>
+                  48.250<span className="text-lg font-bold text-white/70">,00 MZN</span>
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-50/90">
@@ -219,14 +219,14 @@ function DeviceShowcase({
                 <ArrowUp className="size-4 text-emerald-100" />
                 <div>
                   <p className="text-emerald-50/75">Entradas do mês</p>
-                  <p className="melfy-amount font-bold text-white">+32.000,00 MT</p>
+                  <p className="melfy-amount font-bold text-white">+32.000,00 MZN</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <ArrowDown className="size-4 text-rose-200" />
                 <div>
                   <p className="text-emerald-50/75">Despesas do mês</p>
-                  <p className="melfy-amount font-bold text-white">-9.450,00 MT</p>
+                  <p className="melfy-amount font-bold text-white">-9.450,00 MZN</p>
                 </div>
               </div>
             </div>
@@ -234,9 +234,9 @@ function DeviceShowcase({
 
           <div className="grid grid-cols-3 gap-2.5">
             {[
-              { label: "M-Pesa", balance: "12.400 MT", sub: "Carteira móvel" },
-              { label: "Millennium BIM", balance: "31.500 MT", sub: "Conta banco" },
-              { label: "Carteira Física", balance: "4.350 MT", sub: "Dinheiro vivo" },
+              { label: "M-Pesa", balance: "12.400 MZN", sub: "Carteira móvel" },
+              { label: "Millennium BIM", balance: "31.500 MZN", sub: "Conta banco" },
+              { label: "Carteira Física", balance: "4.350 MZN", sub: "Dinheiro vivo" },
             ].map((acc) => (
               <div
                 key={acc.label}
@@ -256,19 +256,19 @@ function DeviceShowcase({
               {
                 title: "Supermercado",
                 account: "M-Pesa · Hoje",
-                value: "-1.850 MT",
+                value: "-1.850 MZN",
                 income: false,
               },
               {
                 title: "Salário Mensal",
                 account: "Millennium BIM · 01",
-                value: "+25.000 MT",
+                value: "+25.000 MZN",
                 income: true,
               },
               {
                 title: "Energia (EDM)",
                 account: "Conta fixa · Paga",
-                value: "-1.800 MT",
+                value: "-1.800 MZN",
                 income: false,
               },
             ].map((tx) => (
@@ -299,7 +299,7 @@ function DeviceShowcase({
                 Orçamento mensal geral
               </span>
               <span className="melfy-amount text-sm font-extrabold text-foreground">
-                13.300 / 21.000 MT
+                13.300 / 21.000 MZN
               </span>
             </div>
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10">
@@ -309,7 +309,7 @@ function DeviceShowcase({
               />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Restam <strong className="melfy-amount text-foreground">7.700,00 MT</strong> para os
+              Restam <strong className="melfy-amount text-foreground">7.700,00 MZN</strong> para os
               próximos 14 dias.
             </p>
           </div>
@@ -317,9 +317,9 @@ function DeviceShowcase({
           <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-black/20 p-4">
             <p className="text-xs font-bold text-foreground">Limites por categoria</p>
             {[
-              { name: "Alimentação", spent: "6.400 MT", limit: "10.000 MT", pct: 64 },
-              { name: "Transporte", spent: "2.100 MT", limit: "5.000 MT", pct: 42 },
-              { name: "Casa & Energia", spent: "4.800 MT", limit: "6.000 MT", pct: 80 },
+              { name: "Alimentação", spent: "6.400 MZN", limit: "10.000 MZN", pct: 64 },
+              { name: "Transporte", spent: "2.100 MZN", limit: "5.000 MZN", pct: 42 },
+              { name: "Casa & Energia", spent: "4.800 MZN", limit: "6.000 MZN", pct: 80 },
             ].map((cat) => (
               <div key={cat.name} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
@@ -343,7 +343,7 @@ function DeviceShowcase({
               <BellRing className="size-4 shrink-0 text-primary" />
               <div>
                 <p className="font-semibold text-foreground">Lembrete inteligente ativo</p>
-                <p className="text-muted-foreground">Renda da casa vence dia 05 · 8.500 MT</p>
+                <p className="text-muted-foreground">Renda da casa vence dia 05 · 8.500 MZN</p>
               </div>
             </div>
             <span className="font-semibold text-primary">Em dia</span>
@@ -373,13 +373,13 @@ function DeviceShowcase({
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-black/20 p-4 text-xs">
             <p className="font-semibold text-muted-foreground">Última mensagem sincronizada</p>
             <p className="mt-2 font-mono leading-relaxed text-foreground/90">
-              “Confirmado. Pagaste 1.250,00 MT em Shoprite Maputo. Taxa: 0,00 MT. Saldo: 12.400,00
-              MT.”
+              “Confirmado. Pagaste 1.250,00 MZN em Shoprite Maputo. Taxa: 0,00 MZN. Saldo: 12.400,00
+              MZN.”
             </p>
             <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5">
               <span className="text-muted-foreground">Conta: M-Pesa Principal</span>
               <span className="melfy-amount font-bold text-[var(--status-expense)]">
-                -1.250,00 MT
+                -1.250,00 MZN
               </span>
             </div>
           </div>
@@ -414,7 +414,7 @@ function HomePage() {
           <div className="flex flex-col justify-between py-1">
             <div>
               <p className="text-xs font-semibold text-primary">
-                Finanças pessoais em Moçambique · Metical (MT)
+                Finanças pessoais em Moçambique · Metical (MZN)
               </p>
 
               <h1 className="mt-4 text-balance text-4xl font-extrabold leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem]">
@@ -462,13 +462,13 @@ function HomePage() {
               <div>
                 <dt className="text-xs text-muted-foreground">Plano Free</dt>
                 <dd className="melfy-amount mt-1 text-lg font-extrabold text-foreground sm:text-xl">
-                  0 MT/mês
+                  0 MZN/mês
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Plano Avançado</dt>
                 <dd className="melfy-amount mt-1 text-lg font-extrabold text-foreground sm:text-xl">
-                  279 MT/mês
+                  279 MZN/mês
                 </dd>
               </div>
             </dl>
@@ -489,7 +489,7 @@ function HomePage() {
               </h2>
             </div>
             <p className="text-xs text-muted-foreground">
-              Registo em Metical (MT) · privacidade e dados encriptados
+              Registo em Metical (MZN) · privacidade e dados encriptados
             </p>
           </div>
           <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">

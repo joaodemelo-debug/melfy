@@ -51,7 +51,7 @@ function createInitialTables(): Record<string, Row[]> {
         id: MOCK_USER_ID,
         email: "demo@melfy.co.mz",
         display_name: "Utilizador Demo",
-        currency: "MT",
+        currency: "MZN",
         created_at: ts,
         updated_at: ts,
       },

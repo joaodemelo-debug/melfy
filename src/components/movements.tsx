@@ -238,7 +238,7 @@ function TransactionSheet({
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="tx-amount" className="text-xs font-semibold text-foreground/90">
-                  Valor (MT)
+                  Valor (MZN)
                 </Label>
                 <input
                   id="tx-amount"

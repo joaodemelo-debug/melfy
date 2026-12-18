@@ -38,6 +38,7 @@ import { setPrivacy, usePrivacy } from "@/lib/privacy";
 import { useIsAdmin, usePlan, useCurrentUser } from "@/lib/data";
 import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
+import { UserAvatar } from "@/components/user-avatar";
 
 const NAV_GROUPS = [
   {
@@ -126,6 +127,15 @@ function Shell({ children }: { children: ReactNode }) {
             </Link>
             <PrivacyToggle />
             <ThemeToggle />
+            <Link
+              to="/configuracoes/$section"
+              params={{ section: "perfil" }}
+              aria-label="Perfil e foto"
+              title="Perfil e foto"
+              className="melfy-top-pill-btn !px-1"
+            >
+              <UserAvatar className="size-7 border border-[var(--border-hairline)]" />
+            </Link>
           </div>
         </div>
       </header>
@@ -337,9 +347,10 @@ function Footer({ collapsed }: { collapsed: boolean }) {
       {!collapsed ? (
         <>
           <div className="flex items-center gap-3 rounded-2xl border border-sidebar-border bg-background/60 p-2.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground">
-              {initial}
-            </span>
+            <UserAvatar
+              className="size-9"
+              fallbackClassName="bg-accent text-sm text-accent-foreground"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">{name || "Utilizador"}</p>
               <p className="truncate text-[10px] text-muted-foreground">{email}</p>
@@ -361,11 +372,11 @@ function Footer({ collapsed }: { collapsed: boolean }) {
         </>
       ) : (
         <>
-          <span
-            className="grid size-9 place-items-center rounded-full bg-accent text-sm font-extrabold text-accent-foreground"
-            title={name || email}
-          >
-            {initial}
+          <span title={name || email}>
+            <UserAvatar
+              className="size-9"
+              fallbackClassName="bg-accent text-sm text-accent-foreground"
+            />
           </span>
           <PrivacyToggle />
           <Button

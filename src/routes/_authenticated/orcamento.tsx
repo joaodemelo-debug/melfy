@@ -81,7 +81,12 @@ function BudgetPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Limite do mês" value={limitTotal} />
-        <StatCard label="Já gasto" value={spent} tone={spent > limitTotal && limitTotal > 0 ? "negative" : "neutral"} hint={limitTotal > 0 ? `${pct}% do orçamento` : undefined} />
+        <StatCard
+          label="Já gasto"
+          value={spent}
+          tone={spent > limitTotal && limitTotal > 0 ? "negative" : "neutral"}
+          hint={limitTotal > 0 ? `${pct}% do orçamento` : undefined}
+        />
         <StatCard label="Disponível" value={Math.max(limitTotal - spent, 0)} tone="accent" />
       </div>
 
@@ -89,7 +94,7 @@ function BudgetPage() {
         <p className="mb-3 text-sm font-semibold">Limite mensal geral</p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-2">
-            <Label htmlFor="total">Valor (MT)</Label>
+            <Label htmlFor="total">Valor (MZN)</Label>
             <Input
               id="total"
               type="number"
@@ -111,101 +116,105 @@ function BudgetPage() {
       </div>
 
       {can("budget_categories") ? (
-      <div className="mt-6 rounded-xl border bg-card p-4 sm:p-5">
-        <p className="mb-3 text-sm font-semibold">Limites por categoria</p>
+        <div className="mt-6 rounded-xl border bg-card p-4 sm:p-5">
+          <p className="mb-3 text-sm font-semibold">Limites por categoria</p>
 
-        <div className="mb-4 flex flex-wrap items-end gap-3">
-          <div className="space-y-2">
-            <Label>Categoria</Label>
-            <Select value={catId} onValueChange={setCatId}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Escolher" />
-              </SelectTrigger>
-              <SelectContent>
-                {expenseCats.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="mb-4 flex flex-wrap items-end gap-3">
+            <div className="space-y-2">
+              <Label>Categoria</Label>
+              <Select value={catId} onValueChange={setCatId}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue placeholder="Escolher" />
+                </SelectTrigger>
+                <SelectContent>
+                  {expenseCats.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="limite">Limite (MZN)</Label>
+              <Input
+                id="limite"
+                type="number"
+                min="0"
+                className="w-[150px]"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+              />
+            </div>
+            <Button
+              className="gap-2"
+              disabled={!catId || !limit || !budget}
+              onClick={async () => {
+                if (!budget) return;
+                await saveBc.mutateAsync({
+                  budget_id: budget.id,
+                  category_id: catId,
+                  limit_amount: Number(limit),
+                });
+                setCatId("");
+                setLimit("");
+                toast.success("Limite guardado.");
+              }}
+            >
+              <Plus className="size-4" /> Adicionar
+            </Button>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="limite">Limite (MT)</Label>
-            <Input
-              id="limite"
-              type="number"
-              min="0"
-              className="w-[150px]"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-            />
+
+          {!budget && (
+            <p className="text-sm text-muted-foreground">
+              Guarde primeiro o limite mensal geral para poder definir limites por categoria.
+            </p>
+          )}
+
+          <div className="space-y-3">
+            {rows.map((bc) => {
+              const cat = categories.find((c) => c.id === bc.category_id);
+              const lim = num(bc.limit_amount);
+              const used = monthExpenses
+                .filter((t) => t.category_id === bc.category_id)
+                .reduce((s, t) => s + num(t.amount), 0);
+              const p = lim > 0 ? (used / lim) * 100 : 0;
+              return (
+                <div key={bc.id}>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">{cat?.name ?? "Categoria"}</span>
+                    <span className="tnum flex items-center gap-2 text-muted-foreground">
+                      {money(used)} de {money(lim)}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Remover limite"
+                        className="size-7 text-destructive"
+                        onClick={() => delBc.mutate(bc.id)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        "h-full rounded-full",
+                        p > 100 ? "bg-destructive" : p >= 80 ? "bg-amber-500" : "bg-primary",
+                      )}
+                      style={{ width: `${Math.min(p, 100)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <Button
-            className="gap-2"
-            disabled={!catId || !limit || !budget}
-            onClick={async () => {
-              if (!budget) return;
-              await saveBc.mutateAsync({
-                budget_id: budget.id,
-                category_id: catId,
-                limit_amount: Number(limit),
-              });
-              setCatId("");
-              setLimit("");
-              toast.success("Limite guardado.");
-            }}
-          >
-            <Plus className="size-4" /> Adicionar
-          </Button>
         </div>
-
-        {!budget && (
-          <p className="text-sm text-muted-foreground">
-            Guarde primeiro o limite mensal geral para poder definir limites por categoria.
-          </p>
-        )}
-
-        <div className="space-y-3">
-          {rows.map((bc) => {
-            const cat = categories.find((c) => c.id === bc.category_id);
-            const lim = num(bc.limit_amount);
-            const used = monthExpenses
-              .filter((t) => t.category_id === bc.category_id)
-              .reduce((s, t) => s + num(t.amount), 0);
-            const p = lim > 0 ? (used / lim) * 100 : 0;
-            return (
-              <div key={bc.id}>
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium">{cat?.name ?? "Categoria"}</span>
-                  <span className="tnum flex items-center gap-2 text-muted-foreground">
-                    {money(used)} de {money(lim)}
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label="Remover limite"
-                      className="size-7 text-destructive"
-                      onClick={() => delBc.mutate(bc.id)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={cn(
-                      "h-full rounded-full",
-                      p > 100 ? "bg-destructive" : p >= 80 ? "bg-amber-500" : "bg-primary",
-                    )}
-                    style={{ width: `${Math.min(p, 100)}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+      ) : (
+        <div className="mt-6">
+          <UpgradeNotice what="Orçamentos por categoria" />
         </div>
-      </div>
-      ) : <div className="mt-6"><UpgradeNotice what="Orçamentos por categoria" /></div>}
+      )}
     </div>
   );
 }

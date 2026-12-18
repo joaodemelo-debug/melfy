@@ -482,6 +482,137 @@ export function useReceiptUrl(path: string | null | undefined) {
   });
 }
 
+/* ---------- profile photo (avatar) ---------- */
+
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+const AVATAR_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+export function useProfilePhotoUrl(
+  user: { user_metadata?: Record<string, unknown> } | null | undefined,
+): string | null {
+  const meta = user?.user_metadata ?? {};
+  const avatarPath =
+    typeof meta["avatar_path"] === "string" && meta["avatar_path"].length > 0
+      ? meta["avatar_path"]
+      : null;
+  const fallbackRaw =
+    typeof meta["avatar_url"] === "string"
+      ? meta["avatar_url"]
+      : typeof meta["picture"] === "string"
+        ? meta["picture"]
+        : null;
+  const fallbackUrl =
+    fallbackRaw && (fallbackRaw.startsWith("https://") || fallbackRaw.startsWith("http://"))
+      ? fallbackRaw
+      : null;
+
+  const signed = useQuery({
+    queryKey: ["avatar", avatarPath],
+    enabled: !!avatarPath,
+    staleTime: 50 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage
+        .from("receipts")
+        .createSignedUrl(avatarPath!, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+
+  if (avatarPath) return signed.data ?? null;
+  return fallbackUrl;
+}
+
+export function useUploadProfilePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      if (!AVATAR_MIME_TYPES.has(file.type)) {
+        throw new Error("Escolha uma imagem JPG, PNG, WebP ou GIF.");
+      }
+      if (file.size > AVATAR_MAX_BYTES) {
+        throw new Error("A foto de perfil deve ter no máximo 5 MB.");
+      }
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData.user;
+      if (!user) throw new Error("Sessão expirada. Inicie sessão novamente.");
+
+      const previousPath =
+        typeof user.user_metadata?.["avatar_path"] === "string"
+          ? user.user_metadata["avatar_path"]
+          : null;
+
+      const ext =
+        (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${user.id}/avatar/${crypto.randomUUID()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("receipts")
+        .upload(path, file, { contentType: file.type });
+      if (uploadError) throw uploadError;
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { avatar_path: path },
+      });
+      if (updateError) {
+        try {
+          await supabase.storage.from("receipts").remove([path]);
+        } catch {
+          // ignore cleanup failure
+        }
+        throw updateError;
+      }
+
+      if (previousPath && previousPath !== path && previousPath.startsWith(`${user.id}/avatar/`)) {
+        try {
+          await supabase.storage.from("receipts").remove([previousPath]);
+        } catch {
+          // ignore old avatar cleanup failure
+        }
+      }
+
+      return path;
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["current-user"] });
+      await qc.invalidateQueries({ queryKey: ["avatar"] });
+    },
+  });
+}
+
+export function useRemoveProfilePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      const user = userData.user;
+      if (!user) throw new Error("Sessão expirada. Inicie sessão novamente.");
+
+      const previousPath =
+        typeof user.user_metadata?.["avatar_path"] === "string"
+          ? user.user_metadata["avatar_path"]
+          : null;
+
+      const { error } = await supabase.auth.updateUser({
+        data: { avatar_path: null },
+      });
+      if (error) throw error;
+
+      if (previousPath && previousPath.startsWith(`${user.id}/avatar/`)) {
+        try {
+          await supabase.storage.from("receipts").remove([previousPath]);
+        } catch {
+          // ignore storage cleanup failure
+        }
+      }
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["current-user"] });
+      await qc.invalidateQueries({ queryKey: ["avatar"] });
+    },
+  });
+}
+
 /* ---------- plan & roles ---------- */
 
 export function useIsAdmin() {

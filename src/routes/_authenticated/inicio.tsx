@@ -32,6 +32,7 @@ import { emojiFor } from "@/lib/emoji";
 import { InstitutionMark } from "@/components/institution-mark";
 import { filterTransactionsForAccount } from "@/lib/dashboard";
 import { buildAlerts } from "@/lib/alerts";
+import { UserAvatar } from "@/components/user-avatar";
 
 export const Route = createFileRoute("/_authenticated/inicio")({
   staticData: { sitemap: false },
@@ -63,7 +64,7 @@ function monthPeriod(offset: number): Period {
 function splitBalance(value: number, hidden: boolean): { main: string; cents: string | null } {
   if (hidden) return { main: fmtMoney(value, true), cents: null };
   const formatted = money(value);
-  const match = /^(.+?)(,\d{2})(\s*MT)?$/.exec(formatted);
+  const match = /^(.+?)(,\d{2})(\s*(?:MZN|MT))?$/.exec(formatted);
   if (match) {
     return { main: match[1] ?? formatted, cents: `${match[2]}${match[3] ?? ""}` };
   }
@@ -309,13 +310,26 @@ function Dashboard() {
   return (
     <div className="space-y-4 sm:space-y-5">
       <div className="flex items-center justify-between gap-3 px-0.5">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">
-            {firstName ? `Olá, ${firstName}` : "Visão geral"}
-          </p>
-          <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
-            Cartões e saldo
-          </h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/configuracoes/$section"
+            params={{ section: "perfil" }}
+            aria-label="Editar foto de perfil"
+            className="shrink-0 rounded-full transition-transform hover:scale-105"
+          >
+            <UserAvatar
+              className="size-10 border border-[var(--border-hairline)]"
+              fallbackClassName="text-sm"
+            />
+          </Link>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {firstName ? `Olá, ${firstName}` : "Visão geral"}
+            </p>
+            <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
+              Cartões e saldo
+            </h1>
+          </div>
         </div>
         <span className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1 text-xs font-semibold text-foreground">
           {period.label}

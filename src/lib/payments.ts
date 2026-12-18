@@ -38,12 +38,7 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   millennium_bim: "Millennium BIM",
 };
 
-export const ACCEPTED_RECEIPT_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-];
+export const ACCEPTED_RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
 export function digitsOnly(value: string): string {
@@ -76,7 +71,7 @@ export function adminWhatsappUrl(receipt: PaymentReceipt, email: string): string
     "Olá, submeti uma confirmação de pagamento no Melfy.",
     `Email: ${email || "não indicado"}`,
     `Plano: ${PLANS[receipt.plan].name} (${receipt.billing_cycle})`,
-    `Valor: ${receipt.amount} MT`,
+    `Valor: ${receipt.amount} MZN`,
     `Método: ${METHOD_LABEL[receipt.payment_method]}`,
     `Número de envio: ${receipt.payment_phone}`,
     `WhatsApp: ${receipt.whatsapp_phone}`,
@@ -132,7 +127,12 @@ export function useSubmitReceipt() {
       let receiptPath: string | null = null;
 
       if (input.file) {
-        const extension = input.file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+        const extension =
+          input.file.name
+            .split(".")
+            .pop()
+            ?.toLowerCase()
+            .replace(/[^a-z0-9]/g, "") || "bin";
         receiptPath = subscriptionReceiptPath(userId, `${crypto.randomUUID()}.${extension}`);
         const { error: uploadError } = await supabase.storage
           .from("receipts")
@@ -180,7 +180,9 @@ export function useAdminReceipts(status: ReceiptStatus) {
         .in("id", userIds);
       if (profilesError) throw profilesError;
 
-      const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile] as const));
+      const profileById = new Map(
+        (profiles ?? []).map((profile) => [profile.id, profile] as const),
+      );
       return receipts.map((receipt) => ({
         ...receipt,
         profile: profileById.get(receipt.user_id) ?? null,
@@ -236,7 +238,9 @@ export function useSignedReceiptUrl(path: string | null) {
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       if (!path) return null;
-      const { data, error } = await supabase.storage.from("receipts").createSignedUrl(path, 10 * 60);
+      const { data, error } = await supabase.storage
+        .from("receipts")
+        .createSignedUrl(path, 10 * 60);
       if (error) throw error;
       return data.signedUrl;
     },

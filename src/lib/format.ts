@@ -3,10 +3,15 @@ const nf = new Intl.NumberFormat("pt-PT", {
   maximumFractionDigits: 2,
 });
 
-/** 1500 -> "1.500 MT" */
-export function money(value: number | string | null | undefined): string {
+/** 1500 -> "1.500" */
+export function formatAmount(value: number | string | null | undefined): string {
   const n = Number(value ?? 0);
-  return `${nf.format(Number.isFinite(n) ? n : 0)} MT`;
+  return nf.format(Number.isFinite(n) ? n : 0);
+}
+
+/** 1500 -> "1.500 MZN" */
+export function money(value: number | string | null | undefined): string {
+  return `${formatAmount(value)} MZN`;
 }
 
 export function num(value: number | string | null | undefined): number {

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useChildMatches, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Camera,
   Check,
   ChevronRight,
   Database,
@@ -10,6 +12,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Trash2,
   UserRound,
   Bell,
   Crown,
@@ -19,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { NotificationSettings } from "@/components/notification-settings";
 import { MelfyConnectIOS } from "@/components/melfy-connect-ios";
+import { UserAvatar } from "@/components/user-avatar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +38,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/page-header";
 import { supabase } from "@/integrations/supabase/client";
-import { useActivateFreePlan, useClearUserData, useCurrentUser, usePlan } from "@/lib/data";
+import {
+  useActivateFreePlan,
+  useClearUserData,
+  useCurrentUser,
+  usePlan,
+  useProfilePhotoUrl,
+  useRemoveProfilePhoto,
+  useUploadProfilePhoto,
+} from "@/lib/data";
 import { PLANS } from "@/lib/plans";
 import { dateLabel, todayISO } from "@/lib/format";
 import { UpgradeButton, UpgradeNotice } from "@/components/upgrade-notice";
@@ -48,7 +60,7 @@ const SETTINGS_ITEMS = [
   {
     section: "perfil",
     title: "Dados pessoais",
-    description: "Nome, contacto e palavra-passe",
+    description: "Foto de perfil, nome, contacto e palavra-passe",
     icon: UserRound,
   },
   {
@@ -149,6 +161,10 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
   const { plan, subscription, isAdmin, hasAccess, can } = usePlan();
   const activateFree = useActivateFreePlan();
   const clearData = useClearUserData();
+  const uploadPhoto = useUploadProfilePhoto();
+  const removePhoto = useRemoveProfilePhoto();
+  const photoUrl = useProfilePhotoUrl(user);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeChoice>("dark");
@@ -213,13 +229,84 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
 
       {section === "perfil" && (
         <section className="melfy-glass-card">
-          <div className="mb-5 flex min-w-0 items-center gap-3.5">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-lg font-extrabold text-primary sm:size-14">
-              {(name || user?.email || "M").slice(0, 1).toUpperCase()}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="relative shrink-0">
+                <UserAvatar
+                  className="size-16 border border-[var(--border-hairline)] sm:size-18"
+                  fallbackClassName="text-xl"
+                />
+                <button
+                  type="button"
+                  aria-label="Alterar foto de perfil"
+                  disabled={uploadPhoto.isPending || removePhoto.isPending}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="absolute -bottom-1 -right-1 grid size-7 cursor-pointer place-items-center rounded-full border border-[var(--border-hairline)] bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
+                >
+                  <Camera className="size-3.5" />
+                </button>
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-bold">Foto de perfil e dados pessoais</h2>
+                <p className="text-sm text-muted-foreground">
+                  Imagem JPG, PNG ou WebP até 5 MB. O email é apenas de leitura.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="font-bold">Dados pessoais</h2>
-              <p className="text-sm text-muted-foreground">O email é apenas de leitura.</p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  try {
+                    await uploadPhoto.mutateAsync(file);
+                    toast.success("Foto de perfil atualizada.");
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error ? err.message : "Não foi possível carregar a foto.",
+                    );
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                disabled={uploadPhoto.isPending || removePhoto.isPending}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <Camera className="size-3.5" />
+                {uploadPhoto.isPending ? "A enviar…" : photoUrl ? "Alterar foto" : "Adicionar foto"}
+              </Button>
+              {photoUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  disabled={uploadPhoto.isPending || removePhoto.isPending}
+                  onClick={async () => {
+                    try {
+                      await removePhoto.mutateAsync();
+                      toast.success("Foto de perfil removida.");
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : "Não foi possível remover a foto.",
+                      );
+                    }
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                  Remover
+                </Button>
+              )}
             </div>
           </div>
           <AccountForm initialName={name} initialPhone={phone} email={user?.email ?? ""} />
@@ -359,7 +446,7 @@ export function SettingsDetailPage({ section }: { section: SettingsSection }) {
             <div>
               <h2 className="font-bold">Moeda e região</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Metical moçambicano (MT) · Formatação numérica portuguesa.
+                Metical moçambicano (MZN) · Formatação numérica portuguesa.
               </p>
             </div>
           </div>
@@ -466,6 +553,7 @@ function AccountForm({
   initialPhone: string;
   email: string;
 }) {
+  const qc = useQueryClient();
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
   const [password, setPassword] = useState("");
@@ -495,6 +583,7 @@ function AccountForm({
           .eq("id", data.user.id);
         if (profileError) throw profileError;
       }
+      await qc.invalidateQueries({ queryKey: ["current-user"] });
       setPassword("");
       toast.success(password ? "Perfil e palavra-passe guardados." : "Perfil guardado.");
     } catch (error) {
