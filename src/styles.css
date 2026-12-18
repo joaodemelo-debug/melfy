@@ -592,6 +592,32 @@ body {
   }
 }
 
+.melfy-sheet-surface .melfy-input,
+.melfy-sheet-surface .melfy-select {
+  box-sizing: border-box;
+  height: 2.875rem;
+  min-height: 2.875rem;
+  line-height: 1.25rem;
+}
+
+.melfy-sheet-surface .melfy-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+}
+
+.melfy-sheet-surface input[type="date"].melfy-input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+}
+
+.melfy-sheet-surface input[type="date"].melfy-input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 :root[data-theme="light"] .melfy-input,
 :root[data-theme="light"] .melfy-select {
   background: #ffffff;

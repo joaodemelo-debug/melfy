@@ -420,18 +420,21 @@ function TransactionSheet({
                       >
                         De (origem)
                       </Label>
-                      <select
-                        id="tx-transfer-from"
-                        value={resolvedFromId}
-                        onChange={(e) => handleFromChange(e.target.value)}
-                        className="melfy-select !rounded-2xl"
-                      >
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative">
+                        <select
+                          id="tx-transfer-from"
+                          value={resolvedFromId}
+                          onChange={(e) => handleFromChange(e.target.value)}
+                          className="melfy-select !rounded-2xl"
+                        >
+                          {accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-center">
@@ -455,29 +458,34 @@ function TransactionSheet({
                       >
                         Para (destino)
                       </Label>
-                      <select
-                        id="tx-transfer-to"
-                        value={resolvedToId}
-                        onChange={(e) => handleToChange(e.target.value)}
-                        className="melfy-select !rounded-2xl"
-                      >
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative">
+                        <select
+                          id="tx-transfer-to"
+                          value={resolvedToId}
+                          onChange={(e) => handleToChange(e.target.value)}
+                          className="melfy-select !rounded-2xl"
+                        >
+                          {accounts.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
                     <div className="min-w-0 space-y-1.5">
-                      <Label
-                        htmlFor="tx-transfer-amount"
-                        className="text-xs font-semibold text-foreground/90"
-                      >
-                        Valor (MZN)
-                      </Label>
+                      <div className="flex min-h-5 items-center justify-between gap-1">
+                        <Label
+                          htmlFor="tx-transfer-amount"
+                          className="text-xs font-semibold text-foreground/90"
+                        >
+                          Valor (MZN)
+                        </Label>
+                      </div>
                       <input
                         id="tx-transfer-amount"
                         inputMode="decimal"
@@ -489,12 +497,14 @@ function TransactionSheet({
                     </div>
 
                     <div className="min-w-0 space-y-1.5">
-                      <Label
-                        htmlFor="tx-transfer-date"
-                        className="text-xs font-semibold text-foreground/90"
-                      >
-                        Data
-                      </Label>
+                      <div className="flex min-h-5 items-center justify-between gap-1">
+                        <Label
+                          htmlFor="tx-transfer-date"
+                          className="text-xs font-semibold text-foreground/90"
+                        >
+                          Data
+                        </Label>
+                      </div>
                       <input
                         id="tx-transfer-date"
                         type="date"
@@ -557,11 +567,16 @@ function TransactionSheet({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
                   <div className="min-w-0 space-y-1.5">
-                    <Label htmlFor="tx-amount" className="text-xs font-semibold text-foreground/90">
-                      Valor (MZN)
-                    </Label>
+                    <div className="flex min-h-5 items-center justify-between gap-1">
+                      <Label
+                        htmlFor="tx-amount"
+                        className="text-xs font-semibold text-foreground/90"
+                      >
+                        Valor (MZN)
+                      </Label>
+                    </div>
                     <input
                       id="tx-amount"
                       inputMode="decimal"
@@ -573,7 +588,7 @@ function TransactionSheet({
                   </div>
 
                   <div className="min-w-0 space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex min-h-5 items-center justify-between gap-1">
                       <Label
                         htmlFor="tx-category"
                         className="text-xs font-semibold text-foreground/90"
@@ -586,24 +601,27 @@ function TransactionSheet({
                           setNewCategoryName("");
                           setCategoryDialogOpen(true);
                         }}
-                        className="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
                       >
                         <Plus className="size-3" /> Nova
                       </button>
                     </div>
-                    <select
-                      id="tx-category"
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      className="melfy-select !rounded-2xl"
-                    >
-                      <option value={NONE}>Sem categoria</option>
-                      {options.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="tx-category"
+                        value={categoryId}
+                        onChange={(e) => setCategoryId(e.target.value)}
+                        className="melfy-select !rounded-2xl"
+                      >
+                        <option value={NONE}>Sem categoria</option>
+                        {options.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    </div>
                   </div>
                 </div>
 
@@ -611,21 +629,24 @@ function TransactionSheet({
                   <Label htmlFor="tx-account" className="text-xs font-semibold text-foreground/90">
                     Conta
                   </Label>
-                  <select
-                    id="tx-account"
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
-                    className="melfy-select !rounded-2xl"
-                  >
-                    <option value={NONE}>
-                      {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
-                    </option>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                  <div className="relative">
+                    <select
+                      id="tx-account"
+                      value={accountId}
+                      onChange={(e) => setAccountId(e.target.value)}
+                      className="melfy-select !rounded-2xl"
+                    >
+                      <option value={NONE}>
+                        {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
                       </option>
-                    ))}
-                  </select>
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  </div>
                 </div>
 
                 <div>
