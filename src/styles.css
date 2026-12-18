@@ -239,42 +239,38 @@ body {
   background-attachment: fixed;
 }
 
-/* Container Responsivo com Folga Segura para Ilha Dinâmica */
+/* Container Responsivo com Folga Segura para Top Bar e Ilha Dinâmica */
 .melfy-container {
   width: 100%;
   max-width: 1180px;
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 2rem);
-  padding-top: 0.85rem;
+  padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
   padding-bottom: calc(var(--nav-height) + 2.5rem + var(--safe-bottom));
 }
 
 @media (min-width: 1024px) {
   .melfy-container {
-    padding-top: 1.75rem;
+    padding-top: calc(5.25rem + env(safe-area-inset-top, 0px));
     padding-bottom: 5rem;
   }
 }
 
-/* Top Bar Laminada & Translúcida */
+/* Top Bar Flutuante sem Fundo nem Linha Separadora (conteúdo passa por baixo) */
 .melfy-topbar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 40;
-  min-height: calc(3.75rem + env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
-  background: rgba(5, 12, 7, 0.78);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-:root[data-theme="light"] .melfy-topbar {
-  background: rgba(243, 245, 238, 0.85);
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+  background: transparent;
+  border-bottom: 0;
+  pointer-events: none;
 }
 
 .melfy-topbar-inner {
-  height: 3.75rem;
+  height: 3.5rem;
   max-width: 1180px;
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 2rem);
@@ -284,17 +280,37 @@ body {
   gap: 1rem;
 }
 
+.melfy-topbar-inner > * {
+  pointer-events: auto;
+}
+
+.melfy-top-logo {
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
+}
+
+:root[data-theme="light"] .melfy-top-logo {
+  filter: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.75));
+}
+
 .melfy-top-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: var(--radius-pill);
-  background: var(--surface-glass);
-  border: 1px solid var(--border-hairline);
-  box-shadow: inset 0 1px 0 var(--border-highlight);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(10, 22, 14, 0.88);
+  border: 1px solid rgba(134, 239, 172, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 32px -10px rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+}
+
+:root[data-theme="light"] .melfy-top-pill {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--border-hairline);
+  box-shadow: 0 10px 26px rgba(20, 40, 20, 0.14);
 }
 
 .melfy-top-pill-btn {

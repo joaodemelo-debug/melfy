@@ -104,7 +104,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="app-shell-root melfy-shell">
       <header className="melfy-topbar">
         <div className="melfy-topbar-inner">
-          <Link to="/inicio" className="shrink-0">
+          <Link to="/inicio" className="melfy-top-logo shrink-0">
             <MelfyBrand className="text-xl [&_svg]:size-6" />
           </Link>
           <div className="melfy-top-pill">
