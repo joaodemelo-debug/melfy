@@ -25,6 +25,8 @@ export interface EscalePayFacts {
   currency: string | null;
   productCycles: BillingCycle[];
   providerRef: string | null;
+  /** True when the provider marks the delivery as a test/sandbox event. */
+  isTest: boolean;
 }
 
 export type EscalePayOutcome =
@@ -161,16 +163,22 @@ export function readEscalePayFacts(payload: unknown): EscalePayFacts {
   const refLeaf = pickAll(
     leaves,
     ["transaction_id", "payment_id", "order_id", "sale_id", "charge_id", "purchase_id", "transaction_code", "transaction_reference", "id"],
-    ["payment", "transaction", "order", "sale", "purchase", "charge"],
+    ["payment", "transaction", "order", "sale", "purchase", "charge", "data"],
     ["customer", "buyer", "product", "plan", "offer", "webhook", "subscription", "item", ...sellerSide],
   ).find((leaf) => (leaf.key !== "id" || leaf.path.length <= 3) && String(leaf.value).trim() !== "" && typeof leaf.value !== "boolean");
   const providerRef = refLeaf ? String(refLeaf.value).trim().slice(0, 200) : null;
 
-  return { eventType, status, decision, email, amounts, currency, productCycles: [...productCycles], providerRef };
+  const isTest = leaves.some((leaf) =>
+    leaf.path.length === 1 &&
+    ["test", "is_test", "sandbox", "dev_mode", "test_mode", "is_sandbox"].includes(leaf.key) &&
+    (leaf.value === true || leaf.value === "true" || leaf.value === 1));
+
+  return { eventType, status, decision, email, amounts, currency, productCycles: [...productCycles], providerRef, isTest };
 }
 
 export function decideEscalePayOutcome(facts: EscalePayFacts): EscalePayOutcome {
   const seen = `evento=${facts.eventType ?? "?"}, estado=${facts.status ?? "?"}`;
+  if (facts.isTest) return { action: "ignore", note: `Evento de teste da EscalePay (${seen}). Nenhuma subscrição foi alterada.` };
   if (facts.decision === "not_approved") return { action: "ignore", note: `Pagamento não aprovado (${seen}).` };
   if (facts.decision === "unknown") return { action: "fail", note: `Estado do pagamento não reconhecido (${seen}). Rever o payload.` };
   if (!facts.email) return { action: "fail", note: "Pagamento aprovado sem email do comprador. Activar manualmente." };

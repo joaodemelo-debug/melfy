@@ -1,5 +1,11 @@
 # Melfy — interface e adesão
 
+## Pagamentos EscalePay
+- [x] Completar e publicar a função que recebe os pagamentos da EscalePay e activa o Avançado.
+- [x] Aplicar a estrutura do Melfy Connect em falta e repor a compilação.
+- [ ] Confirmar com um pagamento real: moeda e valor enviados pela EscalePay (aguarda a primeira compra real).
+- [ ] Decidir se as regras do plano Free preparadas no projecto (limites no servidor, contas novas activas) devem ser aplicadas (aguarda decisão do dono).
+
 ## Pedido atual
 - [ ] Criar cartões virtuais empilhados no dashboard, com seleção por arrasto e movimentos filtrados pela conta escolhida.
 - [ ] Simplificar o cabeçalho: data atual, sem botões de notificações/definições e sem saudação “Olá, João”.

@@ -28,6 +28,7 @@ import { Route as AuthenticatedOrcamentoRouteImport } from './routes/_authentica
 import { Route as AuthenticatedPlanosRouteImport } from './routes/_authenticated/planos'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedConfiguracoesSectionRouteImport } from './routes/_authenticated/configuracoes.$section'
+import { Route as ApiSubscriptionsActivateFreeRouteImport } from './routes/api/subscriptions/activate-free'
 import { Route as ApiPublicJobsMelfyNotificationsRouteImport } from './routes/api/public/jobs/melfy-notifications'
 
 const IndexRoute = IndexRouteImport.update({
@@ -127,6 +128,12 @@ const AuthenticatedConfiguracoesSectionRoute =
     path: '/$section',
     getParentRoute: () => AuthenticatedConfiguracoesRoute,
   } as any)
+const ApiSubscriptionsActivateFreeRoute =
+  ApiSubscriptionsActivateFreeRouteImport.update({
+    id: '/api/subscriptions/activate-free',
+    path: '/api/subscriptions/activate-free',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsMelfyNotificationsRoute =
   ApiPublicJobsMelfyNotificationsRouteImport.update({
     id: '/api/public/jobs/melfy-notifications',
@@ -153,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/planos': typeof AuthenticatedPlanosRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
+  '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRoutesByTo {
@@ -174,6 +182,7 @@ export interface FileRoutesByTo {
   '/planos': typeof AuthenticatedPlanosRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
+  '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRoutesById {
@@ -197,6 +206,7 @@ export interface FileRoutesById {
   '/_authenticated/planos': typeof AuthenticatedPlanosRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
+  '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
 }
 export interface FileRouteTypes {
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/planos'
     | '/relatorios'
     | '/configuracoes/$section'
+    | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/planos'
     | '/relatorios'
     | '/configuracoes/$section'
+    | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
   id:
     | '__root__'
@@ -263,6 +275,7 @@ export interface FileRouteTypes {
     | '/_authenticated/planos'
     | '/_authenticated/relatorios'
     | '/_authenticated/configuracoes/$section'
+    | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
   fileRoutesById: FileRoutesById
 }
@@ -273,6 +286,7 @@ export interface RootRouteChildren {
   FuncionalidadesRoute: typeof FuncionalidadesRoute
   PrecosRoute: typeof PrecosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiSubscriptionsActivateFreeRoute: typeof ApiSubscriptionsActivateFreeRoute
   ApiPublicJobsMelfyNotificationsRoute: typeof ApiPublicJobsMelfyNotificationsRoute
 }
 
@@ -411,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConfiguracoesSectionRouteImport
       parentRoute: typeof AuthenticatedConfiguracoesRoute
     }
+    '/api/subscriptions/activate-free': {
+      id: '/api/subscriptions/activate-free'
+      path: '/api/subscriptions/activate-free'
+      fullPath: '/api/subscriptions/activate-free'
+      preLoaderRoute: typeof ApiSubscriptionsActivateFreeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/melfy-notifications': {
       id: '/api/public/jobs/melfy-notifications'
       path: '/api/public/jobs/melfy-notifications'
@@ -476,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   FuncionalidadesRoute: FuncionalidadesRoute,
   PrecosRoute: PrecosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiSubscriptionsActivateFreeRoute: ApiSubscriptionsActivateFreeRoute,
   ApiPublicJobsMelfyNotificationsRoute: ApiPublicJobsMelfyNotificationsRoute,
 }
 export const routeTree = rootRouteImport
