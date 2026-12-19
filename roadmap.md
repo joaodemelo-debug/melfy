@@ -1,5 +1,11 @@
 # Melfy — interface e adesão
 
+## Notificações no iPhone
+- [x] Verificar os segredos existentes e reproduzir a rejeição Apple.
+- [x] Corrigir a identificação do remetente Apple sem trocar as chaves.
+- [x] Publicar e confirmar o envio pela função actualizada: 8 envios aceites, zero falhas; pedido sem sessão recusado.
+- [ ] Confirmar a apresentação do aviso num iPhone (aguarda verificação do dono).
+
 ## Pagamentos EscalePay
 - [x] Completar e publicar a função que recebe os pagamentos da EscalePay e activa o Avançado.
 - [x] Aplicar a estrutura do Melfy Connect em falta e repor a compilação.

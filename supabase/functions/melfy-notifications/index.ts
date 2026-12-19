@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { pushSubject } from "../_shared/push-vapid.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -102,7 +103,14 @@ async function deliver(
       await webpush.sendNotification(
         { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
         JSON.stringify(payload),
-        pushOptions,
+        {
+          ...pushOptions,
+          vapidDetails: {
+            subject: pushSubject(row.endpoint, subject),
+            publicKey,
+            privateKey,
+          },
+        },
       );
       sent++;
     } catch (err) {
