@@ -12,6 +12,7 @@ import {
   Landmark,
   LogOut,
   Menu,
+  Package,
   Plus,
   Tags,
   Crown,
@@ -55,6 +56,7 @@ const NAV_GROUPS = [
     label: "Gestão",
     items: [
       { to: "/contas", label: "Contas e Cartões", icon: Landmark },
+      { to: "/encomendas", label: "Encomendas", icon: Package },
       { to: "/categorias", label: "Categorias", icon: Tags },
       { to: "/casa", label: "Despesas Fixas", icon: House },
     ],
@@ -83,6 +85,7 @@ const EXEMPT_ROUTE_IDS = new Set([
   "/_authenticated/configuracoes/$section",
   "/_authenticated/planos",
   "/_authenticated/admin",
+  "/_authenticated/encomendas",
 ]);
 
 function Shell({ children }: { children: ReactNode }) {
@@ -97,7 +100,8 @@ function Shell({ children }: { children: ReactNode }) {
   const isExemptPath =
     resolvedPathname.startsWith("/configuracoes") ||
     resolvedPathname.startsWith("/planos") ||
-    resolvedPathname.startsWith("/admin");
+    resolvedPathname.startsWith("/admin") ||
+    resolvedPathname.startsWith("/encomendas");
   const accessExempt = childMatchIsExempt && isExemptPath;
   const contentAllowed = hasAccess || isAdmin || accessExempt;
   return (

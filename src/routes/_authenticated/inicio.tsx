@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Landmark,
   Maximize2,
+  Package,
   ReceiptText,
   Target,
 } from "lucide-react";
@@ -613,6 +614,24 @@ function Dashboard() {
           Despesas fixas
         </Link>
       </div>
+
+      <Link
+        to="/encomendas"
+        className="melfy-glass-card flex items-center justify-between gap-3 !py-3 transition-transform hover:-translate-y-0.5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+            <Package className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">Encomendas e Operações</p>
+            <p className="truncate text-xs text-muted-foreground">
+              Calendário, fluxo de 9 etapas, empresas e visitas
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
 
       {/* Últimas Atividades */}
       <section className="melfy-glass-card min-w-0">
