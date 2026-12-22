@@ -25,11 +25,11 @@ import {
 } from "@/lib/data";
 import { dateLabel, money, monthLabel, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
-import { inPeriod, type Period } from "@/lib/period";
+import { type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import { emojiFor } from "@/lib/emoji";
 import { InstitutionMark } from "@/components/institution-mark";
-import { filterTransactionsForAccount } from "@/lib/dashboard";
+import { calculateDashboardTotals, filterTransactionsForAccount } from "@/lib/dashboard";
 import { buildAlerts } from "@/lib/alerts";
 import { UserAvatar } from "@/components/user-avatar";
 
@@ -187,11 +187,10 @@ function Dashboard() {
     [confirmed, selectedAccount],
   );
 
-  const inRange = confirmed.filter((t) => inPeriod(t.tx_date, period));
-  const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
-  const expense = inRange
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + num(t.amount), 0);
+  const { income, expense, initialBalanceIncome } = useMemo(
+    () => calculateDashboardTotals({ accounts, transactions: confirmed, period }),
+    [accounts, confirmed, period],
+  );
   const alerts = buildAlerts({
     transactions,
     categories,
@@ -475,8 +474,17 @@ function Dashboard() {
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-black/15">
                       <ArrowUp className="size-3.5" />
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-semibold opacity-75">Entradas (+)</p>
+                    <div
+                      className="min-w-0"
+                      title={
+                        initialBalanceIncome > 0
+                          ? `Inclui ${fmtMoney(initialBalanceIncome, hidden)} de saldo inicial`
+                          : undefined
+                      }
+                    >
+                      <p className="truncate text-[10px] font-semibold opacity-75">
+                        {initialBalanceIncome > 0 ? "Entradas (c/ inicial)" : "Entradas (+)"}
+                      </p>
                       <p className="melfy-amount truncate font-extrabold">
                         +{fmtMoney(income, hidden)}
                       </p>
