@@ -40,6 +40,7 @@ import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
 import { UserAvatar } from "@/components/user-avatar";
 import { PWAInstallHeaderButton } from "@/components/pwa-install-button";
+import { formatAuthAccessError } from "@/lib/auth-errors";
 
 const NAV_GROUPS = [
   {
@@ -93,13 +94,15 @@ function Shell({ children }: { children: ReactNode }) {
     select: (matches) =>
       matches.length > 0 && matches.every((match) => EXEMPT_ROUTE_IDS.has(match.routeId)),
   });
-  const { hasAccess, isAdmin, isLoading } = usePlan();
+  const navigate = useNavigate();
+  const { hasAccess, isAdmin, isLoading, isError, error, retryAccess } = usePlan();
   const isExemptPath =
     resolvedPathname.startsWith("/configuracoes") ||
     resolvedPathname.startsWith("/planos") ||
     resolvedPathname.startsWith("/admin");
   const accessExempt = childMatchIsExempt && isExemptPath;
   const contentAllowed = hasAccess || isAdmin || accessExempt;
+  const showAccessError = isError && !hasAccess && !isAdmin && !accessExempt;
   return (
     <div className="app-shell-root melfy-shell">
       <header className="melfy-topbar">
@@ -146,6 +149,30 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="melfy-glass-card p-8 text-center text-sm text-muted-foreground">
             A verificar os acessos da sua conta…
           </div>
+        ) : showAccessError ? (
+          <section className="melfy-glass-card mx-auto mt-6 max-w-xl space-y-4 p-6 text-center sm:p-8">
+            <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-control)] text-primary">
+              <Shield className="size-7" />
+            </div>
+            <h1 className="text-xl font-bold text-foreground">
+              Não foi possível verificar o seu acesso
+            </h1>
+            <p className="mx-auto max-w-md text-sm leading-6 text-muted-foreground">
+              {formatAuthAccessError(error)}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2 pt-2">
+              <Button onClick={() => void retryAccess()}>Tentar novamente</Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  navigate({ to: "/auth", search: { mode: "signin", plan: undefined } });
+                }}
+              >
+                Iniciar sessão de novo
+              </Button>
+            </div>
+          </section>
         ) : contentAllowed ? (
           children
         ) : (
