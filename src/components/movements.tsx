@@ -48,6 +48,13 @@ import {
   type Transaction,
 } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import {
+  TransactionType,
+  isCategoryCompatibleWithType,
+  isCreditCard,
+  isDebitCard,
+  resolveEffectiveAccountId,
+} from "@/lib/financial-domain";
 
 type TxType = "income" | "expense" | "transfer";
 
@@ -196,23 +203,46 @@ function TransactionSheet({
   const [showExtras, setShowExtras] = useState(Boolean(tx?.notes || tx?.image_path));
   const [uploading, setUploading] = useState(false);
 
-  const resolvedFromId = accounts.some((a) => a.id === fromAccountId)
-    ? fromAccountId
-    : (accounts[0]?.id ?? "");
-  const resolvedToId = accounts.some((a) => a.id === toAccountId)
-    ? toAccountId
-    : (accounts.find((a) => a.id !== resolvedFromId)?.id ?? "");
+  const realAccounts = useMemo(() => accounts.filter((a) => !isCreditCard(a)), [accounts]);
+  const transferAccounts = useMemo(
+    () => accounts.filter((a) => !isCreditCard(a) && !isDebitCard(a)),
+    [accounts],
+  );
 
+  const accountLabel = (id: string) => {
+    const acc = accounts.find((a) => a.id === id);
+    if (!acc) return "";
+    if (isDebitCard(acc) && acc.linked_account_id) {
+      const linked = accounts.find((a) => a.id === acc.linked_account_id);
+      return linked ? `${acc.name} (espelha ${linked.name})` : acc.name;
+    }
+    return acc.name;
+  };
+
+  const resolvedFromId = transferAccounts.some((a) => a.id === fromAccountId)
+    ? fromAccountId
+    : (transferAccounts[0]?.id ?? "");
+  const resolvedToId = transferAccounts.some((a) => a.id === toAccountId && a.id !== resolvedFromId)
+    ? toAccountId
+    : (transferAccounts.find((a) => a.id !== resolvedFromId)?.id ?? "");
+
+  const txDomainType =
+    type === "income"
+      ? TransactionType.INCOME
+      : type === "transfer"
+        ? TransactionType.TRANSFER
+        : TransactionType.EXPENSE;
   const categoryKind: "expense" | "income" = type === "income" ? "income" : "expense";
-  const options = categories.filter((c) => c.kind === categoryKind);
+  const options = categories.filter((c) => isCategoryCompatibleWithType(c.kind, txDomainType));
 
   function switchType(nextType: TxType) {
     if (nextType === type) return;
     if (isEditing && nextType === "transfer") return;
     setType(nextType);
     if (nextType === "expense" || nextType === "income") {
+      const nextDomain = nextType === "income" ? TransactionType.INCOME : TransactionType.EXPENSE;
       const currentCat = categories.find((c) => c.id === categoryId);
-      if (currentCat && currentCat.kind !== nextType) {
+      if (currentCat && !isCategoryCompatibleWithType(currentCat.kind, nextDomain)) {
         setCategoryId(NONE);
       }
     }
@@ -238,7 +268,9 @@ function TransactionSheet({
 
     if (type === "transfer") {
       if (!can("transfers")) return;
-      if (!resolvedFromId || !resolvedToId || resolvedFromId === resolvedToId) {
+      const effFrom = resolveEffectiveAccountId(resolvedFromId, accounts);
+      const effTo = resolveEffectiveAccountId(resolvedToId, accounts);
+      if (!effFrom || !effTo || effFrom === effTo) {
         toast.error("Escolha duas contas diferentes.");
         return;
       }
@@ -246,12 +278,12 @@ function TransactionSheet({
         toast.error("Indique um valor válido.");
         return;
       }
-      const fromName = accounts.find((a) => a.id === resolvedFromId)?.name ?? "";
-      const toName = accounts.find((a) => a.id === resolvedToId)?.name ?? "";
+      const fromName = accounts.find((a) => a.id === effFrom)?.name ?? "";
+      const toName = accounts.find((a) => a.id === effTo)?.name ?? "";
       try {
         await transfer.mutateAsync({
-          from: resolvedFromId,
-          to: resolvedToId,
+          from: effFrom,
+          to: effTo,
           amount: value,
           date,
           description: description.trim() || `Transferência ${fromName} → ${toName}`,
@@ -396,13 +428,14 @@ function TransactionSheet({
                     Ver plano Avançado
                   </UpgradeButton>
                 </div>
-              ) : accounts.length < 2 ? (
+              ) : transferAccounts.length < 2 ? (
                 <div className="space-y-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--surface-control)] p-4 text-center">
                   <p className="text-sm font-semibold text-foreground">
                     Precisa de pelo menos 2 contas
                   </p>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Adicione mais uma conta ou cartão para transferir saldo entre eles.
+                    Adicione mais uma conta bancária ou carteira móvel para transferir saldo entre
+                    elas.
                   </p>
                   <Button asChild size="sm" variant="outline" className="rounded-xl">
                     <Link to="/contas" onClick={onClose}>
@@ -427,7 +460,7 @@ function TransactionSheet({
                           onChange={(e) => handleFromChange(e.target.value)}
                           className="melfy-select !rounded-2xl"
                         >
-                          {accounts.map((a) => (
+                          {transferAccounts.map((a) => (
                             <option key={a.id} value={a.id}>
                               {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
                             </option>
@@ -465,7 +498,7 @@ function TransactionSheet({
                           onChange={(e) => handleToChange(e.target.value)}
                           className="melfy-select !rounded-2xl"
                         >
-                          {accounts.map((a) => (
+                          {transferAccounts.map((a) => (
                             <option key={a.id} value={a.id}>
                               {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
                             </option>
@@ -637,11 +670,11 @@ function TransactionSheet({
                       className="melfy-select !rounded-2xl"
                     >
                       <option value={NONE}>
-                        {accounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
+                        {realAccounts.length === 0 ? "Sem conta criada" : "Não indicar conta"}
                       </option>
-                      {accounts.map((a) => (
+                      {realAccounts.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.name} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
+                          {accountLabel(a.id)} ({fmtMoney(balances.get(a.id) ?? 0, hidden)})
                         </option>
                       ))}
                     </select>

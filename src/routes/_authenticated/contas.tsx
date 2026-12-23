@@ -50,10 +50,19 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { isCardAccount, partitionAccountsAndCards } from "@/lib/accounts";
 import {
-  ACCOUNT_TYPES,
-  accountBalances,
+  ACCOUNT_TYPE_LABELS,
+  AccountType,
+  computeFinancialSnapshot,
+  findInstitutionById,
+  getAllowedAccountTypesForInstitution,
+  inferAccountType,
+  isCardDomainAccount,
+  isCreditCard,
+  isDebitCard,
+} from "@/lib/financial-domain";
+import {
   useAccounts,
-  useDeleteRow,
+  useDeleteAccount,
   useLoanPayments,
   usePlan,
   useSaveAccount,
@@ -61,7 +70,7 @@ import {
   useTransfer,
   type Account,
 } from "@/lib/data";
-import { todayISO } from "@/lib/format";
+import { num, todayISO } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { cn } from "@/lib/utils";
 
@@ -84,23 +93,6 @@ export const Route = createFileRoute("/_authenticated/contas")({
   component: AccountsPage,
 });
 
-const ACCOUNT_ONLY_KIND_OPTIONS = [
-  { id: "corrente", label: "Conta corrente" },
-  { id: "poupanca", label: "Conta poupança" },
-  { id: "carteira_movel", label: "Carteira móvel" },
-  { id: "dinheiro", label: "Dinheiro em mão" },
-  { id: "outro", label: "Outra" },
-] as const;
-
-const ALL_KIND_LABELS: Record<string, string> = {
-  corrente: "Conta corrente",
-  poupanca: "Conta poupança",
-  carteira_movel: "Carteira móvel",
-  cartao: "Cartão",
-  dinheiro: "Dinheiro em mão",
-  outro: "Outra",
-};
-
 type AccountsTab = "contas" | "cartoes";
 
 function AccountsPage() {
@@ -109,7 +101,7 @@ function AccountsPage() {
   const { data: txs = [] } = useTransactions();
   const { data: payments = [] } = useLoanPayments();
   const { can, accountLimit } = usePlan();
-  const remove = useDeleteRow("accounts");
+  const remove = useDeleteAccount();
 
   const [activeTab, setActiveTab] = useState<AccountsTab>("contas");
   const [edit, setEdit] = useState<{
@@ -120,12 +112,13 @@ function AccountsPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
 
-  const balances = accountBalances(allAccounts, txs, payments);
+  const snapshot = computeFinancialSnapshot(allAccounts, txs, payments);
+  const balances = snapshot.accountBalances;
   const { accounts: regularAccounts, cards } = partitionAccountsAndCards(allAccounts);
 
   const displayedItems = activeTab === "contas" ? regularAccounts : cards;
-  const tabTotal = displayedItems.reduce((sum, item) => sum + (balances.get(item.id) ?? 0), 0);
   const atLimit = allAccounts.length >= accountLimit;
+  const transferAccounts = regularAccounts;
 
   function openNewForActiveTab() {
     if (atLimit) {
@@ -138,18 +131,23 @@ function AccountsPage() {
     });
   }
 
+  const cardSubtitle =
+    snapshot.totalCreditStatements > 0 || snapshot.totalCreditLimit > 0
+      ? `Faturas: ${fmtMoney(snapshot.totalCreditStatements, hidden)} · Limite: ${fmtMoney(snapshot.totalCreditLimit, hidden)}`
+      : "Débito espelha a conta vinculada sem duplicar o saldo";
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Contas e Cartões"
         subtitle={
           activeTab === "contas"
-            ? `Gerencie as suas contas bancárias e carteiras · Total: ${fmtMoney(tabTotal, hidden)}`
-            : `Gerencie os seus cartões registados · Total: ${fmtMoney(tabTotal, hidden)}`
+            ? `Gerencie as suas contas bancárias e carteiras · Disponível: ${fmtMoney(snapshot.totalAvailableBalance, hidden)}`
+            : `Gerencie os seus cartões · ${cardSubtitle}`
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {can("transfers") && allAccounts.length > 1 && (
+            {can("transfers") && transferAccounts.length > 1 && (
               <Button
                 variant="outline"
                 className="min-h-11 gap-2 rounded-xl whitespace-nowrap shrink-0"
@@ -257,73 +255,106 @@ function AccountsPage() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {displayedItems.map((a) => (
-            <div
-              key={a.id}
-              className="melfy-digital-card min-h-[190px] text-white shadow-xl"
-              style={
-                {
-                  background: `linear-gradient(135deg, ${a.account_color ?? "#166534"}, #09130c 115%)`,
-                  "--card-glow": a.account_color ?? "rgba(34, 197, 94, 0.45)",
-                } as CSSProperties
-              }
-            >
-              <div className="relative flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15">
-                    <InstitutionMark institution={a.institution ?? a.type} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-bold">{a.name}</p>
-                    <p className="text-xs text-white/70">
-                      {ALL_KIND_LABELS[a.type] ?? ACCOUNT_TYPES[a.type]?.label ?? a.type}
-                      {a.is_savings ? " · Poupança" : ""}
+          {displayedItems.map((a) => {
+            const domainType = inferAccountType(a);
+            const debit = isDebitCard(a);
+            const credit = isCreditCard(a);
+            const linkedAccount = a.linked_account_id
+              ? regularAccounts.find((r) => r.id === a.linked_account_id)
+              : null;
+            const limit = Math.max(0, num(a.credit_limit));
+            const statement = Math.max(0, num(a.current_statement));
+
+            return (
+              <div
+                key={a.id}
+                className="melfy-digital-card min-h-[190px] text-white shadow-xl"
+                style={
+                  {
+                    background: `linear-gradient(135deg, ${a.account_color ?? "#166534"}, #09130c 115%)`,
+                    "--card-glow": a.account_color ?? "rgba(34, 197, 94, 0.45)",
+                  } as CSSProperties
+                }
+              >
+                <div className="relative flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/15">
+                      <InstitutionMark institution={a.institution ?? a.type} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{a.name}</p>
+                      <p className="text-xs text-white/75">
+                        {ACCOUNT_TYPE_LABELS[domainType]}
+                        {a.is_savings && !debit && !credit ? " · Poupança" : ""}
+                      </p>
+                      {debit && (
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-white/80">
+                          {linkedAccount ? `Espelha: ${linkedAccount.name}` : "Vincule a uma conta"}
+                        </p>
+                      )}
+                      {credit && (a.closing_day || a.due_day) && (
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-white/80">
+                          {[
+                            a.closing_day ? `Fecha dia ${a.closing_day}` : null,
+                            a.due_day ? `Vence dia ${a.due_day}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Editar"
+                      className="melfy-card-glass-btn cursor-pointer"
+                      onClick={() =>
+                        setEdit({
+                          open: true,
+                          account: a,
+                          presetKind: isCardAccount(a) ? "card" : "account",
+                        })
+                      }
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Eliminar"
+                      className="melfy-card-glass-btn cursor-pointer"
+                      onClick={() => setDeleteTarget(a)}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="relative mt-7 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
+                      {credit ? "Fatura atual" : debit ? "Saldo espelhado" : "Saldo disponível"}
+                    </p>
+                    <p className="melfy-amount mt-1 text-2xl font-extrabold">
+                      {credit
+                        ? fmtMoney(statement, hidden)
+                        : fmtMoney(balances.get(a.id) ?? 0, hidden)}
+                    </p>
+                    {credit && (
+                      <p className="mt-0.5 text-[11px] text-white/75">
+                        Limite disp.: {fmtMoney(Math.max(0, limit - statement), hidden)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs tracking-[0.18em] text-white/65">•••• ••••</p>
+                    <p className="mt-1 text-xs font-semibold text-white/85">
+                      {a.account_number ? a.account_number.slice(-4) : "MELFY"}
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Editar"
-                    className="melfy-card-glass-btn cursor-pointer"
-                    onClick={() =>
-                      setEdit({
-                        open: true,
-                        account: a,
-                        presetKind: isCardAccount(a) ? "card" : "account",
-                      })
-                    }
-                  >
-                    <Pencil className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Eliminar"
-                    className="melfy-card-glass-btn cursor-pointer"
-                    onClick={() => setDeleteTarget(a)}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
               </div>
-              <div className="relative mt-7 flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
-                    {isCardAccount(a) ? "Saldo / limite" : "Saldo disponível"}
-                  </p>
-                  <p className="melfy-amount mt-1 text-2xl font-extrabold">
-                    {fmtMoney(balances.get(a.id) ?? 0, hidden)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs tracking-[0.18em] text-white/65">•••• ••••</p>
-                  <p className="mt-1 text-xs font-semibold text-white/85">
-                    {a.account_number ? a.account_number.slice(-4) : "MELFY"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -332,13 +363,14 @@ function AccountsPage() {
         state={edit}
         onClose={() => setEdit({ open: false })}
         onSavedKind={(savedKind) => setActiveTab(savedKind === "card" ? "cartoes" : "contas")}
+        existingAccounts={allAccounts}
       />
 
       <TransferDialog
         key={String(transferOpen)}
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
-        accounts={allAccounts}
+        accounts={transferAccounts}
       />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
@@ -349,7 +381,7 @@ function AccountsPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               Tem a certeza que pretende eliminar &ldquo;{deleteTarget?.name}&rdquo;? As
-              movimentações associadas permanecerão no histórico sem conta ligada.
+              movimentações associadas permanecerão no histórico.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -359,9 +391,13 @@ function AccountsPage() {
               onClick={async () => {
                 if (!deleteTarget) return;
                 const wasCard = isCardAccount(deleteTarget);
-                await remove.mutateAsync(deleteTarget.id);
-                toast.success(wasCard ? "Cartão eliminado." : "Conta eliminada.");
-                setDeleteTarget(null);
+                try {
+                  await remove.mutateAsync(deleteTarget.id);
+                  toast.success(wasCard ? "Cartão eliminado." : "Conta eliminada.");
+                  setDeleteTarget(null);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Não foi possível eliminar.");
+                }
               }}
             >
               Eliminar
@@ -378,21 +414,24 @@ export function AccountDialog({
   onClose,
   presetSavings = false,
   onSavedKind,
+  existingAccounts: passedAccounts,
 }: {
   state: { open: boolean; account?: Account | undefined; presetKind?: "account" | "card" };
   onClose: () => void;
   presetSavings?: boolean;
   onSavedKind?: (kind: "account" | "card") => void;
+  existingAccounts?: Account[];
 }) {
+  const { data: fetchedAccounts = [] } = useAccounts();
+  const allAccounts = passedAccounts ?? fetchedAccounts;
+  const linkableAccounts = allAccounts.filter(
+    (item) => !isCardDomainAccount(item) && item.id !== state.account?.id,
+  );
   const save = useSaveAccount();
   const a = state.account;
   const isCardMode = a ? isCardAccount(a) : state.presetKind === "card";
 
-  const [name, setName] = useState(a?.name ?? (presetSavings ? "Cofre de poupança" : ""));
-  const [type, setType] = useState(a?.type ?? (isCardMode ? "cartao" : "carteira_movel"));
-  const [initial, setInitial] = useState(a ? String(a.initial_balance) : "0");
-  const [isSavings, setIsSavings] = useState(a?.is_savings ?? presetSavings);
-  const [institution, setInstitution] = useState(
+  const initialInstitution = findInstitutionById(
     a?.institution ??
       (isCardMode
         ? "bim"
@@ -405,36 +444,82 @@ export function AccountDialog({
               : a?.type === "banco"
                 ? "other"
                 : "mpesa"),
+  ).id;
+
+  const initialDomainType: AccountType = a
+    ? inferAccountType(a)
+    : isCardMode
+      ? AccountType.DEBIT_CARD
+      : (getAllowedAccountTypesForInstitution(initialInstitution, "account")[0] ??
+        AccountType.MOBILE_WALLET);
+
+  const [name, setName] = useState(a?.name ?? (presetSavings ? "Cofre de poupança" : ""));
+  const [accountKind, setAccountKind] = useState<AccountType>(
+    presetSavings && !isCardMode ? AccountType.SAVINGS : initialDomainType,
   );
+  const [initial, setInitial] = useState(a ? String(a.initial_balance) : "0");
+  const [isSavings, setIsSavings] = useState(a?.is_savings ?? presetSavings);
+  const [institution, setInstitution] = useState(initialInstitution);
+  const [linkedAccountId, setLinkedAccountId] = useState(
+    a?.linked_account_id ?? linkableAccounts[0]?.id ?? "",
+  );
+  const [creditLimit, setCreditLimit] = useState(a?.credit_limit ? String(a.credit_limit) : "0");
+  const [currentStatement, setCurrentStatement] = useState(
+    a?.current_statement ? String(a.current_statement) : "0",
+  );
+  const [closingDay, setClosingDay] = useState(a?.closing_day ? String(a.closing_day) : "");
+  const [dueDay, setDueDay] = useState(a?.due_day ? String(a.due_day) : "");
   const [accountNumber, setAccountNumber] = useState(a?.account_number ?? "");
   const [color, setColor] = useState(a?.account_color ?? (isCardMode ? "#bd1744" : "#e31b36"));
   const [icon, setIcon] = useState(a?.account_icon ?? (isCardMode ? "card" : "wallet"));
   const [query, setQuery] = useState("");
   const [bankPickerOpen, setBankPickerOpen] = useState(false);
 
-  const selected =
-    MOZAMBIQUE_INSTITUTIONS.find((bank) => bank.id === institution) ?? MOZAMBIQUE_INSTITUTIONS[12];
-  const matches = MOZAMBIQUE_INSTITUTIONS.filter((bank) =>
+  const selected = findInstitutionById(institution);
+  const availableInstitutions = MOZAMBIQUE_INSTITUTIONS.filter((bank) =>
+    isCardMode ? bank.allowedCardTypes.length > 0 : bank.allowedAccountTypes.length > 0,
+  );
+  const matches = availableInstitutions.filter((bank) =>
     (bank.name + " " + bank.provider)
       .toLocaleLowerCase("pt")
       .includes(query.toLocaleLowerCase("pt")),
   );
+  const allowedTypes = getAllowedAccountTypesForInstitution(
+    institution,
+    isCardMode ? "card" : "account",
+  );
+  const effectiveKind = allowedTypes.includes(accountKind)
+    ? accountKind
+    : (allowedTypes[0] ?? (isCardMode ? AccountType.DEBIT_CARD : AccountType.OTHER));
 
   function chooseInstitution(id: string) {
-    const bank =
-      MOZAMBIQUE_INSTITUTIONS.find((item) => item.id === id) ?? MOZAMBIQUE_INSTITUTIONS[12];
+    const bank = findInstitutionById(id);
     setInstitution(bank.id);
     setColor(bank.color);
     if (!name.trim() || MOZAMBIQUE_INSTITUTIONS.some((item) => item.name === name)) {
       setName(isCardMode ? `Cartão ${bank.name}` : bank.name);
     }
-    if (!isCardMode) {
-      if (bank.kind === "mobile") setType("carteira_movel");
-      else if (bank.kind === "cash") setType("dinheiro");
-      else if (bank.kind === "bank") setType("corrente");
+    const nextAllowed = getAllowedAccountTypesForInstitution(
+      bank.id,
+      isCardMode ? "card" : "account",
+    );
+    if (!nextAllowed.includes(accountKind) && nextAllowed[0]) {
+      setAccountKind(nextAllowed[0]);
+      setIsSavings(nextAllowed[0] === AccountType.SAVINGS);
     }
     setBankPickerOpen(false);
     setQuery("");
+  }
+
+  function parseDecimal(raw: string): number {
+    return Number(raw.replace(/\s/g, "").replace(",", ".")) || 0;
+  }
+
+  function parseDay(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isInteger(n) ? n : NaN;
   }
 
   async function submit(e: React.FormEvent) {
@@ -443,20 +528,28 @@ export function AccountDialog({
       toast.error(isCardMode ? "Indique o nome do cartão." : "Indique o nome da conta.");
       return;
     }
-    const finalType = isCardMode ? "cartao" : type === "cartao" ? "corrente" : type;
+    const isDebit = effectiveKind === AccountType.DEBIT_CARD;
+    const isCredit = effectiveKind === AccountType.CREDIT_CARD;
     const finalIcon = isCardMode ? "card" : icon === "card" ? "wallet" : icon;
 
     try {
       await save.mutateAsync({
         id: a?.id,
         name: name.trim(),
-        type: finalType,
-        initial_balance: Number(initial.replace(/\s/g, "").replace(",", ".")) || 0,
-        is_savings: isCardMode ? false : isSavings,
+        type: a?.type ?? "",
+        account_kind: effectiveKind,
+        initial_balance: isDebit || isCredit ? 0 : parseDecimal(initial),
+        is_savings:
+          isDebit || isCredit ? false : effectiveKind === AccountType.SAVINGS || isSavings,
         institution,
         account_number: accountNumber.trim() || null,
         account_color: color,
         account_icon: finalIcon,
+        linked_account_id: isDebit ? linkedAccountId || null : null,
+        credit_limit: isCredit ? parseDecimal(creditLimit) : 0,
+        current_statement: isCredit ? parseDecimal(currentStatement) : 0,
+        closing_day: isCredit ? parseDay(closingDay) : null,
+        due_day: isCredit ? parseDay(dueDay) : null,
       });
       toast.success(isCardMode ? "Cartão guardado." : "Conta guardada.");
       onSavedKind?.(isCardMode ? "card" : "account");
@@ -465,6 +558,9 @@ export function AccountDialog({
       toast.error(err instanceof Error ? err.message : "Não foi possível guardar.");
     }
   }
+
+  const isDebitMode = effectiveKind === AccountType.DEBIT_CARD;
+  const isCreditMode = effectiveKind === AccountType.CREDIT_CARD;
 
   return (
     <Dialog open={state.open} onOpenChange={(o) => !o && onClose()}>
@@ -481,8 +577,8 @@ export function AccountDialog({
           </DialogTitle>
           <DialogDescription>
             {isCardMode
-              ? "Registe um cartão bancário ou virtual para acompanhar movimentos e saldo."
-              : "Organize as suas contas bancárias, carteiras móveis e dinheiro em mão."}
+              ? "Separe cartões de débito (espelham uma conta) de cartões de crédito (limite e fatura)."
+              : "Escolha a instituição para ver apenas os tipos de conta válidos."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -508,7 +604,7 @@ export function AccountDialog({
                     autoFocus
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Digite o nome do banco"
+                    placeholder="Digite o nome da instituição"
                     className="pl-9"
                   />
                 </div>
@@ -551,58 +647,154 @@ export function AccountDialog({
             />
           </div>
 
-          <div className={cn("grid gap-4", !isCardMode && "sm:grid-cols-2")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>{isCardMode ? "Tipo de cartão" : "Tipo de conta"}</Label>
+              <Select
+                value={effectiveKind}
+                disabled={allowedTypes.length === 1}
+                onValueChange={(v) => {
+                  const next = v as AccountType;
+                  setAccountKind(next);
+                  if (next === AccountType.SAVINGS) setIsSavings(true);
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedTypes.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {ACCOUNT_TYPE_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {!isCardMode && (
               <div className="space-y-1.5">
-                <Label>Tipo de conta</Label>
-                <Select value={type} onValueChange={setType}>
+                <Label htmlFor="acc-initial">Saldo inicial (MZN)</Label>
+                <Input
+                  id="acc-initial"
+                  inputMode="decimal"
+                  className="tnum"
+                  value={initial}
+                  onChange={(e) => setInitial(e.target.value)}
+                  placeholder="0,00"
+                />
+              </div>
+            )}
+          </div>
+
+          {!isCardMode && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              {selected.kind === "mobile"
+                ? `${selected.name} usa exclusivamente o tipo Carteira móvel.`
+                : "O saldo inicial positivo é reconhecido como entrada no mês em que a conta é criada."}
+            </p>
+          )}
+
+          {isDebitMode && (
+            <div className="space-y-2 rounded-2xl border border-dashed p-3">
+              <div className="space-y-1.5">
+                <Label>Conta vinculada (obrigatório)</Label>
+                <Select value={linkedAccountId} onValueChange={setLinkedAccountId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecione o tipo" />
+                    <SelectValue placeholder="Selecione a conta bancária" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ACCOUNT_ONLY_KIND_OPTIONS.map((option) => (
-                      <SelectItem key={option.id} value={option.id}>
-                        {option.label}
+                    {linkableAccounts.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        Crie primeiro uma conta bancária
                       </SelectItem>
-                    ))}
+                    ) : (
+                      linkableAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </div>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="acc-initial">
-                {isCardMode ? "Saldo / limite inicial (MZN)" : "Saldo inicial (MZN)"}
-              </Label>
-              <Input
-                id="acc-initial"
-                inputMode="decimal"
-                className="tnum"
-                value={initial}
-                onChange={(e) => setInitial(e.target.value)}
-                placeholder="0,00"
-              />
+              <p className="text-xs text-muted-foreground">
+                Este cartão espelha automaticamente o saldo da conta vinculada e não duplica valores
+                no total consolidado.
+              </p>
             </div>
-          </div>
-          <p className="-mt-2 text-xs text-muted-foreground">
-            O saldo inicial positivo é reconhecido como entrada no mês em que a conta é criada.
-          </p>
+          )}
+
+          {isCreditMode && (
+            <div className="space-y-3 rounded-2xl border border-dashed p-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cc-limit">Limite de crédito (MZN)</Label>
+                  <Input
+                    id="cc-limit"
+                    inputMode="decimal"
+                    className="tnum"
+                    value={creditLimit}
+                    onChange={(e) => setCreditLimit(e.target.value)}
+                    placeholder="0,00"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cc-statement">Fatura atual (MZN)</Label>
+                  <Input
+                    id="cc-statement"
+                    inputMode="decimal"
+                    className="tnum"
+                    value={currentStatement}
+                    onChange={(e) => setCurrentStatement(e.target.value)}
+                    placeholder="0,00"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cc-closing">Dia de fecho (1–31)</Label>
+                  <Input
+                    id="cc-closing"
+                    inputMode="numeric"
+                    value={closingDay}
+                    onChange={(e) => setClosingDay(e.target.value)}
+                    placeholder="Ex.: 20"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cc-due">Dia de vencimento (1–31)</Label>
+                  <Input
+                    id="cc-due"
+                    inputMode="numeric"
+                    value={dueDay}
+                    onChange={(e) => setDueDay(e.target.value)}
+                    placeholder="Ex.: 5"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                O limite não entra no saldo disponível; apenas a fatura atual entra como passivo.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="acc-number">
-              {isCardMode
-                ? "Últimos 4 dígitos do cartão (opcional)"
-                : "NIB / número de conta (opcional)"}
+              {isCardMode ? "Últimos 4 dígitos do cartão (opcional)" : selected.identifierLabel}
             </Label>
             <Input
               id="acc-number"
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder={isCardMode ? "Ex.: 4821" : "Digite o NIB ou número de conta"}
+              placeholder={isCardMode ? "Ex.: 4821" : selected.identifierPlaceholder}
               maxLength={50}
               autoComplete="off"
             />
             <p className="text-xs text-muted-foreground">
-              Apenas os últimos 4 dígitos ficam visíveis no cartão.
+              {isCardMode
+                ? "Apenas os últimos 4 dígitos ficam visíveis no cartão."
+                : "Apenas os últimos dígitos ficam visíveis no resumo."}
             </p>
           </div>
 
@@ -672,7 +864,7 @@ export function AccountDialog({
             )}
           </div>
 
-          {!isCardMode && (
+          {!isCardMode && selected.kind !== "mobile" && (
             <div className="flex items-center justify-between rounded-xl border px-3 py-3">
               <span className="text-sm">🐷 Conta de poupança</span>
               <Switch checked={isSavings} onCheckedChange={setIsSavings} />
@@ -756,7 +948,7 @@ function TransferDialog({
                 <SelectContent>
                   {accounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {ACCOUNT_TYPES[a.type]?.emoji} {a.name}
+                      {a.name} · {ACCOUNT_TYPE_LABELS[inferAccountType(a)]}
                     </SelectItem>
                   ))}
                 </SelectContent>

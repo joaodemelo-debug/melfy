@@ -13,7 +13,14 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { PeriodPicker } from "@/components/period-picker";
 import { useMovements } from "@/components/movements";
-import { useAccounts, useCategories, useDeleteRow, useSaveTransaction, useTransactions, type Transaction } from "@/lib/data";
+import {
+  useAccounts,
+  useCategories,
+  useDeleteTransaction,
+  useSaveTransaction,
+  useTransactions,
+  type Transaction,
+} from "@/lib/data";
 import { emojiFor } from "@/lib/emoji";
 import { ReceiptButton } from "@/components/receipt-button";
 import { buildPeriod, inPeriod, type PeriodKey } from "@/lib/period";
@@ -25,16 +32,29 @@ export function TransactionsView({ type }: { type: "income" | "expense" }) {
   const { data: transactions = [], isLoading } = useTransactions();
   const { data: categories = [] } = useCategories();
   const { openTransaction } = useMovements();
-  const remove = useDeleteRow("transactions");
+  const remove = useDeleteTransaction();
   const save = useSaveTransaction();
   const { data: accounts = [] } = useAccounts();
   const accName = (id: string | null) => accounts.find((a) => a.id === id)?.name;
   async function confirm(t: Transaction) {
-    await save.mutateAsync({
-      id: t.id, type: t.type as "income" | "expense", description: t.description, amount: Number(t.amount),
-      tx_date: t.tx_date, category_id: t.category_id, method: t.method, notes: t.notes, confirmed: true,
-    });
-    toast.success(t.type === "expense" ? "Pagamento confirmado." : "Recebimento confirmado.");
+    try {
+      await save.mutateAsync({
+        id: t.id,
+        type: t.type as "income" | "expense",
+        description: t.description,
+        amount: Number(t.amount),
+        tx_date: t.tx_date,
+        category_id: t.category_id,
+        method: t.method,
+        notes: t.notes,
+        account_id: t.account_id,
+        image_path: t.image_path,
+        confirmed: true,
+      });
+      toast.success(t.type === "expense" ? "Pagamento confirmado." : "Recebimento confirmado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível confirmar.");
+    }
   }
 
   const [periodKey, setPeriodKey] = useState<PeriodKey>("this_month");
@@ -163,7 +183,9 @@ export function TransactionsView({ type }: { type: "income" | "expense" }) {
             >
               <span className="tnum text-muted-foreground">{dateLabel(t.tx_date)}</span>
               <span className="order-first col-span-2 flex items-center gap-2 font-medium sm:order-none sm:col-span-1">
-                <span className="text-lg" aria-hidden>{emojiFor(t.description, catName.get(t.category_id ?? ""), t.type)}</span>
+                <span className="text-lg" aria-hidden>
+                  {emojiFor(t.description, catName.get(t.category_id ?? ""), t.type)}
+                </span>
                 {t.description}
                 {!t.confirmed && (
                   <button
@@ -180,11 +202,13 @@ export function TransactionsView({ type }: { type: "income" | "expense" }) {
                   </span>
                 )}
               </span>
-              <span className="text-muted-foreground">{catName.get(t.category_id ?? "") ?? "—"}</span>
-              <span className="text-muted-foreground">{accName(t.account_id) ?? t.method ?? "—"}</span>
-              <span
-                className={`tnum text-right font-semibold ${isExpense ? "" : "text-positive"}`}
-              >
+              <span className="text-muted-foreground">
+                {catName.get(t.category_id ?? "") ?? "—"}
+              </span>
+              <span className="text-muted-foreground">
+                {accName(t.account_id) ?? t.method ?? "—"}
+              </span>
+              <span className={`tnum text-right font-semibold ${isExpense ? "" : "text-positive"}`}>
                 {isExpense ? "-" : "+"}
                 {money(t.amount)}
               </span>
@@ -203,8 +227,14 @@ export function TransactionsView({ type }: { type: "income" | "expense" }) {
                   size="icon"
                   aria-label="Eliminar"
                   onClick={async () => {
-                    await remove.mutateAsync(t.id);
-                    toast.success("Registo eliminado.");
+                    try {
+                      await remove.mutateAsync(t.id);
+                      toast.success("Registo eliminado.");
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : "Não foi possível eliminar.",
+                      );
+                    }
                   }}
                 >
                   <Trash2 className="size-4 text-destructive" />

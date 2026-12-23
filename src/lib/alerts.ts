@@ -11,11 +11,12 @@ export function buildAlerts(args: {
   budgetCategories: BudgetCategory[];
 }): Alert[] {
   const { transactions, categories, budget, budgetCategories } = args;
+  const activeTransactions = transactions.filter((t) => !t.deleted_at);
   const alerts: Alert[] = [];
   const today = todayISO();
 
   const monthStart = monthStartISO();
-  const monthExpenses = transactions.filter(
+  const monthExpenses = activeTransactions.filter(
     (t) => t.type === "expense" && t.tx_date >= monthStart && t.tx_date <= today,
   );
   const spent = monthExpenses.reduce((s, t) => s + num(t.amount), 0);

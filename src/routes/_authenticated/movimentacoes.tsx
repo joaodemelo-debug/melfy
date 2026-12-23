@@ -12,7 +12,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAccounts, useCategories, useLoanPayments, useLoans, useTransactions } from "@/lib/data";
+import {
+  useAccounts,
+  useCategories,
+  useLoanPayments,
+  useLoans,
+  useTransactions,
+  type Loan,
+  type LoanPayment,
+  type Transaction,
+} from "@/lib/data";
 import { emojiFor } from "@/lib/emoji";
 import { dateLabel, money, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
@@ -21,15 +30,33 @@ import { cn } from "@/lib/utils";
 import { MoreHorizontal, Pencil, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useDeleteRow, useDeleteLoanPayment, useDeleteTransaction } from "@/lib/data";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/movimentacoes")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Movimentações — Meu Financeiro" },
-      { name: "description", content: "Histórico completo de receitas, despesas, empréstimos e transferências." },
+      {
+        name: "description",
+        content: "Histórico completo de receitas, despesas, empréstimos e transferências.",
+      },
       { property: "og:title", content: "Movimentações — Meu Financeiro" },
       {
         property: "og:description",
@@ -40,10 +67,11 @@ export const Route = createFileRoute("/_authenticated/movimentacoes")({
   component: MovementsPage,
 });
 
-type Kind = "income" | "expense" | "loan" | "loan_payment" | "transfer";
+type Kind = "income" | "expense" | "opening_balance" | "loan" | "loan_payment" | "transfer";
 
 const KIND_LABEL: Record<Kind, string> = {
   income: "Entrada",
+  opening_balance: "Saldo inicial",
   expense: "Despesa",
   loan: "Empréstimo",
   loan_payment: "Pagamento de empréstimo",
@@ -56,8 +84,16 @@ function MovementsPage() {
   const deleteTransaction = useDeleteTransaction();
   const deleteLoan = useDeleteRow("loans");
   const deletePayment = useDeleteLoanPayment();
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: Kind;
+    id: string;
+    title: string;
+  } | null>(null);
   useEffect(() => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1") {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("new") === "1"
+    ) {
       openTransaction("expense");
       window.history.replaceState({}, "", window.location.pathname);
     }
@@ -78,11 +114,26 @@ function MovementsPage() {
   const accName = (id: string | null) => accounts.find((a) => a.id === id)?.name;
 
   const items = useMemo(() => {
-    const list: { id: string; date: string; time: string | null; kind: Kind; title: string; sub: string; amount: number; demo: boolean; emoji: string; accountId: string | null; pending?: boolean; source: any }[] = [];
+    const list: {
+      id: string;
+      date: string;
+      time: string | null;
+      kind: Kind;
+      title: string;
+      sub: string;
+      amount: number;
+      demo: boolean;
+      emoji: string;
+      accountId: string | null;
+      pending?: boolean;
+      source: Transaction | Loan | LoanPayment;
+    }[] = [];
     for (const t of transactions) {
       if (t.type === "transfer_in") continue;
       const isTransfer = t.type === "transfer_out";
-      const to = isTransfer ? transactions.find((x) => x.transfer_group === t.transfer_group && x.id !== t.id) : undefined;
+      const to = isTransfer
+        ? transactions.find((x) => x.transfer_group === t.transfer_group && x.id !== t.id)
+        : undefined;
       const catName = categories.find((c) => c.id === t.category_id)?.name;
       list.push({
         id: `t-${t.id}`,
@@ -139,8 +190,12 @@ function MovementsPage() {
     (i) =>
       inPeriod(i.date, period) &&
       (kind === "all" || i.kind === kind) &&
-      (accountFilter === "all" || (accountFilter === "none" ? i.accountId === null : i.accountId === accountFilter)) &&
-      (search.trim() === "" || [i.title, i.sub, accName(i.accountId) ?? "", KIND_LABEL[i.kind]].some((value) => value.toLocaleLowerCase("pt").includes(search.trim().toLocaleLowerCase("pt")))),
+      (accountFilter === "all" ||
+        (accountFilter === "none" ? i.accountId === null : i.accountId === accountFilter)) &&
+      (search.trim() === "" ||
+        [i.title, i.sub, accName(i.accountId) ?? "", KIND_LABEL[i.kind]].some((value) =>
+          value.toLocaleLowerCase("pt").includes(search.trim().toLocaleLowerCase("pt")),
+        )),
   );
 
   const groups = useMemo(() => {
@@ -159,20 +214,39 @@ function MovementsPage() {
 
       <div className="mb-4 grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker value={key} onChange={setKey} from={from} to={to} onFrom={setFrom} onTo={setTo} />
+          <PeriodPicker
+            value={key}
+            onChange={setKey}
+            from={from}
+            to={to}
+            onFrom={setFrom}
+            onTo={setTo}
+          />
           <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
             <Select value={kind} onValueChange={(v) => setKind(v as "all" | Kind)}>
-              <SelectTrigger className="w-full min-w-0 sm:w-[190px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full min-w-0 sm:w-[190px]">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os tipos</SelectItem>
-                {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <SelectItem key={k} value={k}>{KIND_LABEL[k]}</SelectItem>)}
+                {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={accountFilter} onValueChange={setAccountFilter}>
-              <SelectTrigger className="w-full min-w-0 sm:w-[190px]"><SelectValue placeholder="Todas as contas" /></SelectTrigger>
+              <SelectTrigger className="w-full min-w-0 sm:w-[190px]">
+                <SelectValue placeholder="Todas as contas" />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as contas</SelectItem>
-                {accounts.map((account) => <SelectItem key={account.id} value={account.id}>{account.name}</SelectItem>)}
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
                 <SelectItem value="none">Sem conta associada</SelectItem>
               </SelectContent>
             </Select>
@@ -180,9 +254,24 @@ function MovementsPage() {
         </div>
         <div className="relative w-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Pesquisar por descrição, categoria ou conta…" className="h-11 w-full pl-9 pr-10"
-            value={search} onChange={(e) => setSearch(e.target.value)} />
-          {search && <Button type="button" variant="ghost" size="icon" aria-label="Limpar pesquisa" className="absolute right-1 top-1/2 size-9 -translate-y-1/2" onClick={() => setSearch("")}><X className="size-4" /></Button>}
+          <Input
+            placeholder="Pesquisar por descrição, categoria ou conta…"
+            className="h-11 w-full pl-9 pr-10"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Limpar pesquisa"
+              className="absolute right-1 top-1/2 size-9 -translate-y-1/2"
+              onClick={() => setSearch("")}
+            >
+              <X className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -201,7 +290,9 @@ function MovementsPage() {
             {rows.map((i) => (
               <div key={i.id} className="flex items-center justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xl">{i.emoji}</span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xl">
+                    {i.emoji}
+                  </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate font-medium">{i.title}</p>
@@ -210,14 +301,24 @@ function MovementsPage() {
                       {i.pending && <Badge variant="outline">por confirmar</Badge>}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {[i.sub || dateLabel(i.date), i.time ? new Date(i.time).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : null].filter(Boolean).join(" · ")}
+                      {[
+                        i.sub || dateLabel(i.date),
+                        i.time
+                          ? new Date(i.time).toLocaleTimeString("pt-PT", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   </div>
                 </div>
                 <span
                   className={cn(
                     "tnum shrink-0 font-semibold",
-                    i.kind === "income" || i.kind === "loan_payment"
+                    i.kind === "income" || i.kind === "opening_balance" || i.kind === "loan_payment"
                       ? "text-positive"
                       : i.kind === "expense"
                         ? "text-destructive"
@@ -228,27 +329,35 @@ function MovementsPage() {
                 </span>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-9 shrink-0" aria-label="Opções da movimentação">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-9 shrink-0"
+                      aria-label="Opções da movimentação"
+                    >
                       <MoreHorizontal className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {i.kind === "income" || i.kind === "expense" ? (
-                      <DropdownMenuItem onClick={() => openTransaction(i.kind as "income" | "expense", i.source)}>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          openTransaction(i.kind as "income" | "expense", i.source as Transaction)
+                        }
+                      >
                         <Pencil className="mr-2 size-4" /> Editar
                       </DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={async () => {
-                      if (!window.confirm("Tens a certeza de que pretendes apagar esta movimentação? Esta ação não pode ser desfeita.")) return;
-                      try {
-                        if (i.kind === "income" || i.kind === "expense" || i.kind === "transfer") await deleteTransaction.mutateAsync(i.source.id);
-                        else if (i.kind === "loan") await deleteLoan.mutateAsync(i.source.id);
-                        else await deletePayment.mutateAsync(i.source.id);
-                        toast.success("Movimentação apagada.");
-                      } catch (error) {
-                        toast.error(error instanceof Error ? error.message : "Não foi possível apagar a movimentação.");
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() =>
+                        setDeleteTarget({
+                          kind: i.kind,
+                          id: String(i.source.id),
+                          title: i.title,
+                        })
                       }
-                    }}>
+                    >
                       <Trash2 className="mr-2 size-4" /> Apagar
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -258,6 +367,53 @@ function MovementsPage() {
           </div>
         </div>
       ))}
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar movimentação?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem a certeza de que pretende apagar &ldquo;{deleteTarget?.title}&rdquo;?
+              {deleteTarget?.kind === "transfer"
+                ? " Ambos os lados da transferência serão revertidos e removidos."
+                : " O saldo das contas será recalculado imediatamente."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (!deleteTarget) return;
+                try {
+                  if (
+                    deleteTarget.kind === "income" ||
+                    deleteTarget.kind === "expense" ||
+                    deleteTarget.kind === "opening_balance" ||
+                    deleteTarget.kind === "transfer"
+                  ) {
+                    await deleteTransaction.mutateAsync(deleteTarget.id);
+                  } else if (deleteTarget.kind === "loan") {
+                    await deleteLoan.mutateAsync(deleteTarget.id);
+                  } else {
+                    await deletePayment.mutateAsync(deleteTarget.id);
+                  }
+                  toast.success("Movimentação apagada.");
+                  setDeleteTarget(null);
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "Não foi possível apagar a movimentação.",
+                  );
+                }
+              }}
+            >
+              Apagar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
