@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { isJwtIssuedInFutureError } from "./lib/auth-errors";
 
 // After a new publish, an already-open tab may request old file chunks that no
 // longer exist. Reload once to fetch the fresh version instead of a blank screen.
@@ -24,7 +25,22 @@ if (typeof window !== "undefined") {
 }
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: (failureCount, error) => {
+          if (isJwtIssuedInFutureError(error)) return failureCount < 4;
+          return failureCount < 2;
+        },
+        retryDelay: (attemptIndex, error) => {
+          if (isJwtIssuedInFutureError(error)) {
+            return Math.min(1000 * (attemptIndex + 1), 4000);
+          }
+          return Math.min(1000 * 2 ** attemptIndex, 8000);
+        },
+      },
+    },
+  });
 
   const router = createRouter({
     routeTree,
