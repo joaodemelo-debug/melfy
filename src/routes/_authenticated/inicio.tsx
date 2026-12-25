@@ -9,11 +9,12 @@ import {
   ChevronRight,
   Landmark,
   Maximize2,
+  Package,
   ReceiptText,
   Target,
 } from "lucide-react";
 import {
-  computeFinancialSnapshot,
+  accountBalances,
   useAccounts,
   useBudgetCategories,
   useBudgets,
@@ -23,14 +24,6 @@ import {
   useTransactions,
   type Account,
 } from "@/lib/data";
-import {
-  ACCOUNT_TYPE_LABELS,
-  inferAccountType,
-  isActiveRecord,
-  isCardDomainAccount,
-  isCreditCard,
-  isDebitCard,
-} from "@/lib/financial-domain";
 import { dateLabel, money, monthLabel, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
 import { type Period } from "@/lib/period";
@@ -134,19 +127,12 @@ function Dashboard() {
   const { data: budgets = [] } = useBudgets();
   const { data: budgetCategories = [] } = useBudgetCategories();
 
-  const confirmed = useMemo(
-    () => transactions.filter((t) => isActiveRecord(t) && t.confirmed !== false),
-    [transactions],
-  );
-  const snapshot = useMemo(
-    () => computeFinancialSnapshot(accounts, transactions, payments),
+  const confirmed = transactions.filter((t) => t.confirmed !== false);
+  const balances = useMemo(
+    () => accountBalances(accounts, transactions, payments),
     [accounts, transactions, payments],
   );
-  const balances = snapshot.accountBalances;
-  const realAccountCount = useMemo(
-    () => accounts.filter((a) => isActiveRecord(a) && !isCardDomainAccount(a)).length,
-    [accounts],
-  );
+  const totalAccounts = accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0);
 
   const deckItems: DeckItem[] = useMemo(
     () => [
@@ -154,56 +140,28 @@ function Dashboard() {
         id: "all",
         name: "Cartão Melfy",
         shortName: "Melfy",
-        subtitle:
-          snapshot.totalCreditStatements > 0
-            ? `Disponível · Faturas: ${fmtMoney(snapshot.totalCreditStatements, hidden)}`
-            : `Saldo Consolidado · ${realAccountCount} conta${realAccountCount === 1 ? "" : "s"}`,
-        balance: snapshot.totalAvailableBalance,
+        subtitle: `Saldo Consolidado · ${accounts.length} conta${accounts.length === 1 ? "" : "s"}`,
+        balance: totalAccounts,
         background: "var(--grass-gradient)",
         glow: "rgba(34, 197, 94, 0.55)",
         textColor: "#04220f",
         isMelfy: true,
         account: null,
       },
-      ...accounts.map((account) => {
-        const domainType = inferAccountType(account);
-        const linked = account.linked_account_id
-          ? accounts.find((a) => a.id === account.linked_account_id)
-          : null;
-        const subtitle = isDebitCard(account)
-          ? linked
-            ? `Débito · espelha ${linked.name}`
-            : "Débito · sem vínculo"
-          : isCreditCard(account)
-            ? `Crédito · Fatura atual`
-            : account.is_savings
-              ? "Poupança"
-              : ACCOUNT_TYPE_LABELS[domainType];
-        const cardBalance = isCreditCard(account)
-          ? num(account.current_statement)
-          : (balances.get(account.id) ?? 0);
-        return {
-          id: account.id,
-          name: account.name,
-          shortName: shortCardName(account.name, false),
-          subtitle,
-          balance: cardBalance,
-          background: `linear-gradient(135deg, ${account.account_color || "#166534"} 0%, #09130c 115%)`,
-          glow: account.account_color || "rgba(34, 197, 94, 0.45)",
-          textColor: "#f3fbf5",
-          isMelfy: false,
-          account,
-        };
-      }),
+      ...accounts.map((account) => ({
+        id: account.id,
+        name: account.name,
+        shortName: shortCardName(account.name, false),
+        subtitle: account.is_savings ? "Poupança" : account.type,
+        balance: balances.get(account.id) ?? 0,
+        background: `linear-gradient(135deg, ${account.account_color || "#166534"} 0%, #09130c 115%)`,
+        glow: account.account_color || "rgba(34, 197, 94, 0.45)",
+        textColor: "#f3fbf5",
+        isMelfy: false,
+        account,
+      })),
     ],
-    [
-      accounts,
-      balances,
-      snapshot.totalAvailableBalance,
-      snapshot.totalCreditStatements,
-      realAccountCount,
-      hidden,
-    ],
+    [accounts, balances, totalAccounts],
   );
 
   const orderedCards = useMemo(() => {
@@ -226,8 +184,8 @@ function Dashboard() {
   const selectedAccount = activeCard.id;
 
   const selectedTransactions = useMemo(
-    () => filterTransactionsForAccount(confirmed, selectedAccount, accounts),
-    [confirmed, selectedAccount, accounts],
+    () => filterTransactionsForAccount(confirmed, selectedAccount),
+    [confirmed, selectedAccount],
   );
 
   const { income, expense, initialBalanceIncome } = useMemo(
@@ -656,6 +614,24 @@ function Dashboard() {
           Despesas fixas
         </Link>
       </div>
+
+      <Link
+        to="/encomendas"
+        className="melfy-glass-card flex items-center justify-between gap-3 !py-3 transition-transform hover:-translate-y-0.5"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+            <Package className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">Encomendas e Operações</p>
+            <p className="truncate text-xs text-muted-foreground">
+              Calendário, fluxo de 9 etapas, empresas e visitas
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
 
       {/* Últimas Atividades */}
       <section className="melfy-glass-card min-w-0">

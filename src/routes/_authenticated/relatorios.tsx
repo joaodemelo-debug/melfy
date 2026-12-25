@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { UpgradeButton } from "@/components/upgrade-notice";
 import { exportMonthCSV, printMonthReport } from "@/lib/report-export";
 import { initialBalanceInPeriod } from "@/lib/dashboard";
-import { TransactionType, isActiveRecord } from "@/lib/financial-domain";
 import { dateLabel, formatAmount, money, monthLabel, num } from "@/lib/format";
 import { type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
@@ -76,10 +75,7 @@ function ReportsPage() {
   const monthRows = useMemo(
     () =>
       transactions.filter(
-        (t) =>
-          isActiveRecord(t) &&
-          t.tx_date.startsWith(prefix) &&
-          (catId === "all" || t.category_id === catId),
+        (t) => t.tx_date.startsWith(prefix) && (catId === "all" || t.category_id === catId),
       ),
     [transactions, prefix, catId],
   );
@@ -112,20 +108,15 @@ function ReportsPage() {
     };
   }, [prefix, year, month, monthName]);
   const initialBalanceIncome = useMemo(
-    () =>
-      (catId === "all" ? initialBalanceInPeriod(accounts, reportPeriod) : 0) +
-      monthRows
-        .filter((tx) => tx.type === TransactionType.OPENING_BALANCE)
-        .reduce((sum, tx) => sum + num(tx.amount), 0),
-    [accounts, reportPeriod, catId, monthRows],
+    () => (catId === "all" ? initialBalanceInPeriod(accounts, reportPeriod) : 0),
+    [accounts, reportPeriod, catId],
   );
   const total = categoryRows.reduce((sum, row) => sum + row.value, 0);
   const income =
-    monthRows
-      .filter((tx) => tx.type === TransactionType.INCOME)
-      .reduce((sum, tx) => sum + num(tx.amount), 0) + initialBalanceIncome;
+    monthRows.filter((tx) => tx.type === "income").reduce((sum, tx) => sum + num(tx.amount), 0) +
+    initialBalanceIncome;
   const expense = monthRows
-    .filter((tx) => tx.type === TransactionType.EXPENSE)
+    .filter((tx) => tx.type === "expense")
     .reduce((sum, tx) => sum + num(tx.amount), 0);
   const net = income - expense;
   const count = monthRows.length;

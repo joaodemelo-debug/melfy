@@ -1,13 +1,10 @@
-import { isCardDomainAccount } from "./financial-domain";
-
 export interface AccountShape {
   type: string;
   account_icon: string;
-  account_kind?: string | null;
 }
 
 export function isCardAccount(account: AccountShape): boolean {
-  return isCardDomainAccount(account);
+  return account.type === "cartao" || account.account_icon === "card";
 }
 
 export function partitionAccountsAndCards<T extends AccountShape>(

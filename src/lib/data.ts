@@ -3,27 +3,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { num, todayISO } from "./format";
 import {
-  formatAuthAccessError,
-  isJwtIssuedInFutureError,
-  runWithJwtClockRetry,
-} from "./auth-errors";
-import {
-  AccountType,
-  TransactionType,
-  computeFinancialSnapshot,
-  inferAccountType,
-  isActiveRecord,
-} from "./financial-domain";
-import {
-  createTransferUseCase,
-  deleteAccountUseCase,
-  deleteTransactionUseCase,
-  isMissingSchemaColumnError,
-  saveAccountUseCase,
-  saveTransactionUseCase,
-  type FinancialClient,
-} from "./financial-service";
-import {
   effectivePlan,
   hasFeature,
   hasSubscriptionAccess,
@@ -39,31 +18,15 @@ import {
 } from "./native-data";
 
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
-export type Transaction = Database["public"]["Tables"]["transactions"]["Row"] & {
-  deleted_at?: string | null;
-};
+export type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 export type Loan = Database["public"]["Tables"]["loans"]["Row"];
 export type LoanPayment = Database["public"]["Tables"]["loan_payments"]["Row"];
 export type Budget = Database["public"]["Tables"]["budgets"]["Row"];
 export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["Row"];
-export type Account = Database["public"]["Tables"]["accounts"]["Row"] & {
-  account_kind?: string | null;
-  linked_account_id?: string | null;
-  credit_limit?: number | null;
-  current_statement?: number | null;
-  closing_day?: number | null;
-  due_day?: number | null;
-  deleted_at?: string | null;
-};
+export type Account = Database["public"]["Tables"]["accounts"]["Row"];
 export type HouseholdBill = Database["public"]["Tables"]["household_bills"]["Row"];
 export type Subscription = Database["public"]["Tables"]["subscriptions"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-
-function asFinancialClient(): FinancialClient {
-  return supabase as unknown as FinancialClient;
-}
-
-export { computeFinancialSnapshot };
 
 async function uid(): Promise<string> {
   const { data } = await supabase.auth.getUser();
@@ -93,21 +56,13 @@ export function useTransactions() {
   return useQuery({
     queryKey: ["transactions"],
     queryFn: async (): Promise<Transaction[]> => {
-      const client = asFinancialClient();
-      const baseQuery = () => client.from("transactions").select("*");
-      let { data, error } = await baseQuery().is("deleted_at", null);
-      if (error && isMissingSchemaColumnError(error)) {
-        const fallback = await baseQuery();
-        data = fallback.data;
-        error = fallback.error;
-      }
-      if (error) throw new Error(error.message || "Não foi possível carregar as movimentações.");
-      const rows = ((data as Transaction[] | null) ?? []).filter(isActiveRecord);
-      rows.sort((a, b) => {
-        if (a.tx_date !== b.tx_date) return a.tx_date < b.tx_date ? 1 : -1;
-        return a.created_at < b.created_at ? 1 : -1;
-      });
-      return rows;
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .order("tx_date", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }
@@ -171,13 +126,7 @@ function useInvalidateAll() {
 
 type TxInput = {
   id?: string | undefined;
-  type:
-    | "income"
-    | "expense"
-    | "opening_balance"
-    | TransactionType.INCOME
-    | TransactionType.EXPENSE
-    | TransactionType.OPENING_BALANCE;
+  type: "income" | "expense";
   description: string;
   amount: number;
   tx_date: string;
@@ -189,78 +138,43 @@ type TxInput = {
   confirmed?: boolean;
 };
 
-async function readAccountsForValidation(
-  qc: ReturnType<typeof useQueryClient>,
-): Promise<Account[]> {
-  const cached = qc.getQueryData<Account[]>(["accounts"]);
-  if (cached) return cached.filter(isActiveRecord);
-  const { data } = await asFinancialClient().from("accounts").select("*");
-  return ((data as Account[] | null) ?? []).filter(isActiveRecord);
-}
-
-async function readCategoriesForValidation(
-  qc: ReturnType<typeof useQueryClient>,
-): Promise<Category[]> {
-  const cached = qc.getQueryData<Category[]>(["categories"]);
-  if (cached) return cached;
-  const { data } = await supabase.from("categories").select("*");
-  return data ?? [];
-}
-
 export function useSaveTransaction() {
-  const qc = useQueryClient();
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (input: TxInput) => {
       const user_id = await uid();
-      const [categories, accounts] = await Promise.all([
-        readCategoriesForValidation(qc),
-        readAccountsForValidation(qc),
-      ]);
-      const normalizedType =
-        input.type === "income"
-          ? TransactionType.INCOME
-          : input.type === "opening_balance"
-            ? TransactionType.OPENING_BALANCE
-            : TransactionType.EXPENSE;
-      await saveTransactionUseCase(
-        asFinancialClient(),
-        user_id,
-        {
-          id: input.id,
-          type: normalizedType,
-          description: input.description,
-          amount: input.amount,
-          tx_date: input.tx_date,
-          category_id: input.category_id,
-          method: input.method,
-          notes: input.notes,
-          account_id: input.account_id,
-          image_path: input.image_path,
-          confirmed: input.confirmed,
-        },
-        categories,
-        accounts,
-      );
+      if (input.id) {
+        const { id, ...rest } = input;
+        const { error } = await supabase.from("transactions").update(rest).eq("id", id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("transactions")
+          .insert({ ...stripId(input), user_id });
+        if (error) throw error;
+      }
     },
     onSuccess: invalidate,
   });
 }
 
 export function useDeleteTransaction() {
-  const qc = useQueryClient();
+  const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (id: string) => {
-      const user_id = await uid();
-      return deleteTransactionUseCase(asFinancialClient(), user_id, id);
+      const { data: tx, error: readError } = await supabase
+        .from("transactions")
+        .select("transfer_group")
+        .eq("id", id)
+        .single();
+      if (readError) throw readError;
+      let query = supabase.from("transactions").delete();
+      if (tx.transfer_group) query = query.eq("transfer_group", tx.transfer_group);
+      else query = query.eq("id", id);
+      const { error } = await query;
+      if (error) throw error;
     },
-    onSuccess: (deletedIds) => {
-      const removed = new Set(deletedIds);
-      qc.setQueryData<Transaction[]>(["transactions"], (prev) =>
-        prev ? prev.filter((t) => !removed.has(t.id) && isActiveRecord(t)) : prev,
-      );
-      void qc.invalidateQueries();
-    },
+    onSuccess: invalidate,
   });
 }
 
@@ -518,24 +432,7 @@ function listQuery<T>(key: string, table: "accounts" | "household_bills") {
   };
 }
 
-export function useAccounts() {
-  return useQuery({
-    queryKey: ["accounts"],
-    queryFn: async (): Promise<Account[]> => {
-      const client = asFinancialClient();
-      let { data, error } = await client.from("accounts").select("*").is("deleted_at", null);
-      if (error && isMissingSchemaColumnError(error)) {
-        const fallback = await client.from("accounts").select("*");
-        data = fallback.data;
-        error = fallback.error;
-      }
-      if (error) throw new Error(error.message || "Não foi possível carregar as contas.");
-      const rows = ((data as Account[] | null) ?? []).filter(isActiveRecord);
-      rows.sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
-      return rows;
-    },
-  });
-}
+export const useAccounts = () => useQuery(listQuery<Account>("accounts", "accounts"));
 export const useHouseholdBills = () =>
   useQuery(listQuery<HouseholdBill>("household_bills", "household_bills"));
 
@@ -549,7 +446,6 @@ export const ACCOUNT_TYPES: Record<string, { label: string; emoji: string }> = {
 };
 
 export function useSaveAccount() {
-  const qc = useQueryClient();
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (input: {
@@ -562,68 +458,22 @@ export function useSaveAccount() {
       account_number?: string | null;
       account_color?: string;
       account_icon?: string;
-      account_kind?: AccountType;
-      linked_account_id?: string | null;
-      credit_limit?: number;
-      current_statement?: number;
-      closing_day?: number | null;
-      due_day?: number | null;
     }) => {
       const user_id = await uid();
-      const existingAccounts = await readAccountsForValidation(qc);
-      const accountType =
-        input.account_kind ??
-        inferAccountType({
-          type: input.type,
-          account_icon: input.account_icon ?? "",
-          account_kind: null,
-        });
-      await saveAccountUseCase(
-        asFinancialClient(),
-        user_id,
-        {
-          id: input.id,
-          name: input.name,
-          institution: input.institution ?? "other",
-          accountType,
-          initialBalance: input.initial_balance,
-          isSavings: input.is_savings,
-          accountNumber: input.account_number,
-          accountColor: input.account_color,
-          accountIcon: input.account_icon,
-          linkedAccountId: input.linked_account_id,
-          creditLimit: input.credit_limit,
-          currentStatement: input.current_statement,
-          closingDay: input.closing_day,
-          dueDay: input.due_day,
-        },
-        existingAccounts,
-      );
+      if (input.id) {
+        const { id, ...rest } = input;
+        const { error } = await supabase.from("accounts").update(rest).eq("id", id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("accounts").insert({ ...stripId(input), user_id });
+        if (error) throw error;
+      }
     },
     onSuccess: invalidate,
   });
 }
 
-export function useDeleteAccount() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (accountId: string) => {
-      const user_id = await uid();
-      const existingAccounts = await readAccountsForValidation(qc);
-      await deleteAccountUseCase(asFinancialClient(), user_id, accountId, existingAccounts);
-      return accountId;
-    },
-    onSuccess: (deletedId) => {
-      qc.setQueryData<Account[]>(["accounts"], (prev) =>
-        prev ? prev.filter((a) => a.id !== deletedId && isActiveRecord(a)) : prev,
-      );
-      void qc.invalidateQueries();
-    },
-  });
-}
-
 export function useTransfer() {
-  const qc = useQueryClient();
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: async (input: {
@@ -634,19 +484,37 @@ export function useTransfer() {
       description: string;
     }) => {
       const user_id = await uid();
-      const existingAccounts = await readAccountsForValidation(qc);
-      await createTransferUseCase(asFinancialClient(), user_id, input, existingAccounts);
+      const group = crypto.randomUUID();
+      const base = {
+        user_id,
+        amount: input.amount,
+        tx_date: input.date,
+        description: input.description,
+        transfer_group: group,
+      };
+      const { error } = await supabase.from("transactions").insert([
+        { ...base, type: "transfer_out", account_id: input.from },
+        { ...base, type: "transfer_in", account_id: input.to },
+      ]);
+      if (error) throw error;
     },
     onSuccess: invalidate,
   });
 }
 
-/**
- * Saldo por conta (single source of truth).
- * Cartões de débito espelham a conta vinculada e nunca são duplicados no total.
- */
+/** Saldo por conta: saldo inicial + movimentos confirmados e recebimentos históricos registados. */
 export function accountBalances(accounts: Account[], txs: Transaction[], payments: LoanPayment[]) {
-  return computeFinancialSnapshot(accounts, txs, payments).accountBalances;
+  const map = new Map<string, number>(accounts.map((a) => [a.id, num(a.initial_balance)]));
+  for (const t of txs) {
+    if (!t.account_id || !map.has(t.account_id) || !t.confirmed) continue;
+    const sign = t.type === "income" || t.type === "transfer_in" ? 1 : -1;
+    map.set(t.account_id, (map.get(t.account_id) ?? 0) + sign * num(t.amount));
+  }
+  for (const p of payments) {
+    if (p.account_id && map.has(p.account_id))
+      map.set(p.account_id, (map.get(p.account_id) ?? 0) + num(p.amount));
+  }
+  return map;
 }
 
 export function useSaveBill() {
@@ -842,14 +710,9 @@ export function useIsAdmin() {
     queryKey: ["is-admin"],
     queryFn: async () => {
       const user_id = await uid();
-      const { data, error } = await runWithJwtClockRetry(() =>
-        supabase.rpc("has_role", { _user_id: user_id, _role: "admin" }),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { data } = await supabase.rpc("has_role", { _user_id: user_id, _role: "admin" });
       return data === true;
     },
-    retry: (failureCount, error) => failureCount < 2 && isJwtIssuedInFutureError(error),
-    retryDelay: 2000,
   });
 }
 
@@ -859,24 +722,20 @@ export function usePlan() {
     queryKey: ["my-subscription"],
     queryFn: async () => {
       const user_id = await uid();
-      const { data, error } = await runWithJwtClockRetry(() =>
-        supabase.from("subscriptions").select("*").eq("user_id", user_id).maybeSingle(),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { data } = await supabase
+        .from("subscriptions")
+        .select("*")
+        .eq("user_id", user_id)
+        .maybeSingle();
       return data;
     },
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
-    retry: (failureCount, error) => failureCount < 2 && isJwtIssuedInFutureError(error),
-    retryDelay: 2000,
   });
   const isAdmin = admin.data === true;
   const today = todayISO();
   const hasAccess = isAdmin || hasSubscriptionAccess(sub.data, today);
   const plan: PlanId = isAdmin ? "avancado" : effectivePlan(sub.data, today);
-  const accessError = sub.error ?? admin.error ?? null;
-  const hasUnresolvedError =
-    (sub.isError && sub.data === undefined) || (admin.isError && admin.data === undefined);
   return {
     plan,
     subscription: sub.data,
@@ -885,12 +744,6 @@ export function usePlan() {
     can: (f: Feature) => hasFeature(plan, f),
     accountLimit: ACCOUNT_LIMIT[plan],
     isLoading: sub.isLoading || admin.isLoading,
-    isError: hasUnresolvedError,
-    error: accessError,
-    isJwtClockSkew: isJwtIssuedInFutureError(accessError),
-    retryAccess: async () => {
-      await Promise.all([admin.refetch(), sub.refetch()]);
-    },
   };
 }
 
@@ -899,13 +752,11 @@ export function useAdminUsers() {
     queryKey: ["admin-users"],
     queryFn: async () => {
       const [{ data: profiles, error: e1 }, { data: subs, error: e2 }] = await Promise.all([
-        runWithJwtClockRetry(() =>
-          supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-        ),
-        runWithJwtClockRetry(() => supabase.from("subscriptions").select("*")),
+        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+        supabase.from("subscriptions").select("*"),
       ]);
-      if (e1) throw new Error(formatAuthAccessError(e1));
-      if (e2) throw new Error(formatAuthAccessError(e2));
+      if (e1) throw e1;
+      if (e2) throw e2;
       const byUser = new Map((subs ?? []).map((s) => [s.user_id, s] as const));
       return (profiles ?? []).map((p) => ({ profile: p, sub: byUser.get(p.id) ?? null }));
     },
@@ -921,12 +772,10 @@ export function useUpdateSubscription() {
       status: string;
       expires_at: string | null;
     }) => {
-      const { error } = await runWithJwtClockRetry(() =>
-        supabase
-          .from("subscriptions")
-          .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" }),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { error } = await supabase
+        .from("subscriptions")
+        .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin-users"] });
@@ -940,9 +789,7 @@ export function useActivateFreePlan() {
   return useMutation({
     mutationFn: async () => {
       const user_id = await uid();
-      const { error: rpcError } = await runWithJwtClockRetry(() =>
-        supabase.rpc("activate_free_plan"),
-      );
+      const { error: rpcError } = await supabase.rpc("activate_free_plan");
       if (!rpcError) return;
 
       const { data: sessionData } = await supabase.auth.getSession();
@@ -955,16 +802,8 @@ export function useActivateFreePlan() {
         if (res.ok) return;
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         if (res.status === 401 || res.status === 403) {
-          throw new Error(
-            body?.error
-              ? formatAuthAccessError(body.error)
-              : "Não foi possível ativar o plano gratuito.",
-          );
+          throw new Error(body?.error || "Não foi possível ativar o plano gratuito.");
         }
-      }
-
-      if (isJwtIssuedInFutureError(rpcError)) {
-        throw new Error(formatAuthAccessError(rpcError));
       }
 
       const { error: upsertError } = await supabase.from("subscriptions").upsert(
@@ -978,7 +817,11 @@ export function useActivateFreePlan() {
         { onConflict: "user_id" },
       );
       if (upsertError) {
-        throw new Error(formatAuthAccessError(rpcError ?? upsertError));
+        const message =
+          (typeof rpcError?.message === "string" && rpcError.message) ||
+          (typeof upsertError?.message === "string" && upsertError.message) ||
+          "Não foi possível ativar o plano gratuito.";
+        throw new Error(message);
       }
     },
     onSuccess: async () => {

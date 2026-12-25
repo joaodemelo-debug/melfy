@@ -1,6 +1,7 @@
 import { PaymentRequestsSection } from "@/components/admin-payment-requests";
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Package } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -32,25 +33,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function AdminPage() {
-  const { data: isAdmin, isLoading, isError, error, refetch } = useIsAdmin();
+  const { data: isAdmin, isLoading } = useIsAdmin();
   const { data: users = [] } = useAdminUsers();
   const [search, setSearch] = useState("");
   if (isLoading) return null;
-  if (isError && isAdmin !== true) {
-    return (
-      <div className="melfy-glass-card mx-auto mt-6 max-w-xl space-y-3 p-6 text-center">
-        <p className="text-base font-bold text-foreground">
-          Não foi possível confirmar a permissão de administrador
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {error instanceof Error ? error.message : "Erro temporário ao validar a sessão."}
-        </p>
-        <Button size="sm" onClick={() => void refetch()}>
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  }
   if (!isAdmin)
     return (
       <p className="p-6 text-sm text-muted-foreground">Esta área é só para o administrador.</p>
@@ -70,7 +56,17 @@ function AdminPage() {
 
   return (
     <div>
-      <PageHeader title="Administração" subtitle="Painel do dono" />
+      <PageHeader
+        title="Administração"
+        subtitle="Painel do dono"
+        action={
+          <Button asChild size="sm" variant="outline" className="gap-1.5">
+            <Link to="/encomendas">
+              <Package className="size-4" /> Encomendas e permissões
+            </Link>
+          </Button>
+        }
+      />
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Utilizadores" value={String(users.length)} />
         <Stat label="Pessoal" value={String(counts.pessoal)} />

@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { pushSubject } from "../_shared/push-vapid.ts";
-import { createSupabaseFetch } from "../_shared/supabase-key-fetch.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -29,10 +28,7 @@ try {
     err instanceof Error ? err.message : "Configuração VAPID inválida no servidor.";
 }
 
-const admin = createClient(supabaseUrl, serviceKey, {
-  global: { fetch: createSupabaseFetch(serviceKey) },
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const admin = createClient(supabaseUrl, serviceKey);
 
 type PushRow = {
   id: string;
