@@ -94,7 +94,7 @@ export function AccessErrorCard({
             </span>
           </div>
           <div className="mt-1 flex justify-between gap-3">
-            <span>{diagnostic.serverUnix !== null ? "Servidor DB:" : "Relógio local:"}</span>
+            <span>{diagnostic.serverUnix !== null ? "Relógio da API:" : "Relógio local:"}</span>
             <span className="font-mono text-foreground">
               {formatClockTimeUtc(diagnostic.serverUnix ?? diagnostic.clientUnix)}
             </span>
