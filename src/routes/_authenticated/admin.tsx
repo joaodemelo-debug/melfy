@@ -3,7 +3,6 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Package } from "lucide-react";
 import { toast } from "sonner";
-import { AccessErrorCard } from "@/components/access-error-card";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,20 +33,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function AdminPage() {
-  const { data: isAdmin, isLoading, isError, error, refetch } = useIsAdmin();
+  const { data: isAdmin, isLoading } = useIsAdmin();
   const { data: users = [] } = useAdminUsers();
   const [search, setSearch] = useState("");
   if (isLoading) return null;
-  if (isError && isAdmin !== true) {
-    return (
-      <AccessErrorCard
-        title="Não foi possível confirmar a permissão de administrador"
-        error={error}
-        onRetry={refetch}
-        showSignOut={false}
-      />
-    );
-  }
   if (!isAdmin)
     return (
       <p className="p-6 text-sm text-muted-foreground">Esta área é só para o administrador.</p>

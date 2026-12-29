@@ -3,11 +3,6 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { num, todayISO } from "./format";
 import {
-  formatAuthAccessError,
-  isJwtIssuedInFutureError,
-  runWithJwtClockRetry,
-} from "./auth-errors";
-import {
   effectivePlan,
   hasFeature,
   hasSubscriptionAccess,
@@ -715,15 +710,9 @@ export function useIsAdmin() {
     queryKey: ["is-admin"],
     queryFn: async () => {
       const user_id = await uid();
-      const { data, error } = await runWithJwtClockRetry(() =>
-        supabase.rpc("has_role", { _user_id: user_id, _role: "admin" }),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { data } = await supabase.rpc("has_role", { _user_id: user_id, _role: "admin" });
       return data === true;
     },
-    // PGRST303 is already retried with bounded backoff inside queryFn. Avoid
-    // multiplying that retry window with React Query's own retry loop.
-    retry: (failureCount, error) => !isJwtIssuedInFutureError(error) && failureCount < 2,
   });
 }
 
@@ -733,24 +722,20 @@ export function usePlan() {
     queryKey: ["my-subscription"],
     queryFn: async () => {
       const user_id = await uid();
-      const { data, error } = await runWithJwtClockRetry(() =>
-        supabase.from("subscriptions").select("*").eq("user_id", user_id).maybeSingle(),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { data } = await supabase
+        .from("subscriptions")
+        .select("*")
+        .eq("user_id", user_id)
+        .maybeSingle();
       return data;
     },
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
-    retry: (failureCount, error) => failureCount < 3 && isJwtIssuedInFutureError(error),
-    retryDelay: (attemptIndex) => Math.min(1000 * (attemptIndex + 1), 3000),
   });
   const isAdmin = admin.data === true;
   const today = todayISO();
   const hasAccess = isAdmin || hasSubscriptionAccess(sub.data, today);
   const plan: PlanId = isAdmin ? "avancado" : effectivePlan(sub.data, today);
-  const accessError = sub.error ?? admin.error ?? null;
-  const hasUnresolvedError =
-    (sub.isError && sub.data === undefined) || (admin.isError && admin.data === undefined);
   return {
     plan,
     subscription: sub.data,
@@ -759,12 +744,6 @@ export function usePlan() {
     can: (f: Feature) => hasFeature(plan, f),
     accountLimit: ACCOUNT_LIMIT[plan],
     isLoading: sub.isLoading || admin.isLoading,
-    isError: hasUnresolvedError,
-    error: accessError,
-    isJwtClockSkew: isJwtIssuedInFutureError(accessError),
-    retryAccess: async () => {
-      await Promise.all([admin.refetch(), sub.refetch()]);
-    },
   };
 }
 
@@ -773,13 +752,11 @@ export function useAdminUsers() {
     queryKey: ["admin-users"],
     queryFn: async () => {
       const [{ data: profiles, error: e1 }, { data: subs, error: e2 }] = await Promise.all([
-        runWithJwtClockRetry(() =>
-          supabase.from("profiles").select("*").order("created_at", { ascending: false }),
-        ),
-        runWithJwtClockRetry(() => supabase.from("subscriptions").select("*")),
+        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+        supabase.from("subscriptions").select("*"),
       ]);
-      if (e1) throw new Error(formatAuthAccessError(e1));
-      if (e2) throw new Error(formatAuthAccessError(e2));
+      if (e1) throw e1;
+      if (e2) throw e2;
       const byUser = new Map((subs ?? []).map((s) => [s.user_id, s] as const));
       return (profiles ?? []).map((p) => ({ profile: p, sub: byUser.get(p.id) ?? null }));
     },
@@ -795,12 +772,10 @@ export function useUpdateSubscription() {
       status: string;
       expires_at: string | null;
     }) => {
-      const { error } = await runWithJwtClockRetry(() =>
-        supabase
-          .from("subscriptions")
-          .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" }),
-      );
-      if (error) throw new Error(formatAuthAccessError(error));
+      const { error } = await supabase
+        .from("subscriptions")
+        .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin-users"] });
@@ -814,9 +789,7 @@ export function useActivateFreePlan() {
   return useMutation({
     mutationFn: async () => {
       const user_id = await uid();
-      const { error: rpcError } = await runWithJwtClockRetry(() =>
-        supabase.rpc("activate_free_plan"),
-      );
+      const { error: rpcError } = await supabase.rpc("activate_free_plan");
       if (!rpcError) return;
 
       const { data: sessionData } = await supabase.auth.getSession();
@@ -829,16 +802,8 @@ export function useActivateFreePlan() {
         if (res.ok) return;
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         if (res.status === 401 || res.status === 403) {
-          throw new Error(
-            body?.error
-              ? formatAuthAccessError(body.error)
-              : "Não foi possível ativar o plano gratuito.",
-          );
+          throw new Error(body?.error || "Não foi possível ativar o plano gratuito.");
         }
-      }
-
-      if (isJwtIssuedInFutureError(rpcError)) {
-        throw new Error(formatAuthAccessError(rpcError));
       }
 
       const { error: upsertError } = await supabase.from("subscriptions").upsert(
@@ -852,7 +817,11 @@ export function useActivateFreePlan() {
         { onConflict: "user_id" },
       );
       if (upsertError) {
-        throw new Error(formatAuthAccessError(rpcError ?? upsertError));
+        const message =
+          (typeof rpcError?.message === "string" && rpcError.message) ||
+          (typeof upsertError?.message === "string" && upsertError.message) ||
+          "Não foi possível ativar o plano gratuito.";
+        throw new Error(message);
       }
     },
     onSuccess: async () => {
