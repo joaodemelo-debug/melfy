@@ -19,13 +19,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { useAccounts, useCategories, useTransactions, usePlan, useCurrentUser } from "@/lib/data";
+import { useCategories, useTransactions, usePlan, useCurrentUser } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { UpgradeButton } from "@/components/upgrade-notice";
 import { exportMonthCSV, printMonthReport } from "@/lib/report-export";
-import { initialBalanceInPeriod } from "@/lib/dashboard";
 import { dateLabel, formatAmount, money, monthLabel, num } from "@/lib/format";
-import { type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
@@ -54,7 +52,6 @@ const CATEGORY_COLORS = [
 ];
 
 function ReportsPage() {
-  const { data: accounts = [] } = useAccounts();
   const { data: transactions = [] } = useTransactions();
   const { data: categories = [] } = useCategories();
   const { can } = usePlan();
@@ -97,29 +94,16 @@ function ReportsPage() {
       .sort((a, b) => b.value - a.value);
   }, [monthRows, categories, categoryType]);
 
-  const monthName = monthLabel(`${prefix}-01`);
-  const reportPeriod: Period = useMemo(() => {
-    const lastDay = String(new Date(Number(year), Number(month), 0).getDate()).padStart(2, "0");
-    return {
-      key: "custom",
-      from: `${prefix}-01`,
-      to: `${prefix}-${lastDay}`,
-      label: monthName,
-    };
-  }, [prefix, year, month, monthName]);
-  const initialBalanceIncome = useMemo(
-    () => (catId === "all" ? initialBalanceInPeriod(accounts, reportPeriod) : 0),
-    [accounts, reportPeriod, catId],
-  );
   const total = categoryRows.reduce((sum, row) => sum + row.value, 0);
-  const income =
-    monthRows.filter((tx) => tx.type === "income").reduce((sum, tx) => sum + num(tx.amount), 0) +
-    initialBalanceIncome;
+  const income = monthRows
+    .filter((tx) => tx.type === "income")
+    .reduce((sum, tx) => sum + num(tx.amount), 0);
   const expense = monthRows
     .filter((tx) => tx.type === "expense")
     .reduce((sum, tx) => sum + num(tx.amount), 0);
   const net = income - expense;
   const count = monthRows.length;
+  const monthName = monthLabel(`${prefix}-01`);
   const latestRows = [...monthRows]
     .filter((tx) => tx.type === categoryType)
     .sort((a, b) => b.tx_date.localeCompare(a.tx_date))
@@ -320,9 +304,7 @@ function ReportsPage() {
         </div>
         <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-4">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-white/40">
-              {initialBalanceIncome > 0 ? "Receitas (c/ inicial)" : "Receitas"}
-            </p>
+            <p className="text-[10px] uppercase tracking-wider text-white/40">Receitas</p>
             <p className="tnum mt-1 truncate text-sm font-semibold text-emerald-300">
               {money(income)}
             </p>

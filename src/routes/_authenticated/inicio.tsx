@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Landmark,
   Maximize2,
-  Package,
   ReceiptText,
   Target,
 } from "lucide-react";
@@ -26,11 +25,11 @@ import {
 } from "@/lib/data";
 import { dateLabel, money, monthLabel, num } from "@/lib/format";
 import { fmtMoney, usePrivacy } from "@/lib/privacy";
-import { type Period } from "@/lib/period";
+import { inPeriod, type Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import { emojiFor } from "@/lib/emoji";
 import { InstitutionMark } from "@/components/institution-mark";
-import { calculateDashboardTotals, filterTransactionsForAccount } from "@/lib/dashboard";
+import { filterTransactionsForAccount } from "@/lib/dashboard";
 import { buildAlerts } from "@/lib/alerts";
 import { UserAvatar } from "@/components/user-avatar";
 
@@ -188,10 +187,11 @@ function Dashboard() {
     [confirmed, selectedAccount],
   );
 
-  const { income, expense, initialBalanceIncome } = useMemo(
-    () => calculateDashboardTotals({ accounts, transactions: confirmed, period }),
-    [accounts, confirmed, period],
-  );
+  const inRange = confirmed.filter((t) => inPeriod(t.tx_date, period));
+  const income = inRange.filter((t) => t.type === "income").reduce((s, t) => s + num(t.amount), 0);
+  const expense = inRange
+    .filter((t) => t.type === "expense")
+    .reduce((s, t) => s + num(t.amount), 0);
   const alerts = buildAlerts({
     transactions,
     categories,
@@ -475,17 +475,8 @@ function Dashboard() {
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-black/15">
                       <ArrowUp className="size-3.5" />
                     </span>
-                    <div
-                      className="min-w-0"
-                      title={
-                        initialBalanceIncome > 0
-                          ? `Inclui ${fmtMoney(initialBalanceIncome, hidden)} de saldo inicial`
-                          : undefined
-                      }
-                    >
-                      <p className="truncate text-[10px] font-semibold opacity-75">
-                        {initialBalanceIncome > 0 ? "Entradas (c/ inicial)" : "Entradas (+)"}
-                      </p>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold opacity-75">Entradas (+)</p>
                       <p className="melfy-amount truncate font-extrabold">
                         +{fmtMoney(income, hidden)}
                       </p>
@@ -614,24 +605,6 @@ function Dashboard() {
           Despesas fixas
         </Link>
       </div>
-
-      <Link
-        to="/encomendas"
-        className="melfy-glass-card flex items-center justify-between gap-3 !py-3 transition-transform hover:-translate-y-0.5"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-            <Package className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold">Encomendas e Operações</p>
-            <p className="truncate text-xs text-muted-foreground">
-              Calendário, fluxo de 9 etapas, empresas e visitas
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-      </Link>
 
       {/* Últimas Atividades */}
       <section className="melfy-glass-card min-w-0">
