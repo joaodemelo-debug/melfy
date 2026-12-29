@@ -721,8 +721,9 @@ export function useIsAdmin() {
       if (error) throw new Error(formatAuthAccessError(error));
       return data === true;
     },
-    retry: (failureCount, error) => failureCount < 3 && isJwtIssuedInFutureError(error),
-    retryDelay: (attemptIndex) => Math.min(1000 * (attemptIndex + 1), 3000),
+    // PGRST303 is already retried with bounded backoff inside queryFn. Avoid
+    // multiplying that retry window with React Query's own retry loop.
+    retry: (failureCount, error) => !isJwtIssuedInFutureError(error) && failureCount < 2,
   });
 }
 
