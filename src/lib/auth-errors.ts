@@ -25,7 +25,7 @@ export function isJwtIssuedInFutureError(err: unknown): boolean {
 
 export function formatAuthAccessError(err: unknown): string {
   if (isJwtIssuedInFutureError(err)) {
-    return "Erro no servidor da base de dados (PGRST303 / JWT issued at future): a hora do servidor de autenticação está adiantada em relação ao PostgREST (ou versão desatualizada do PostgREST). O seu plano NÃO foi cancelado nem é problema do seu dispositivo. No painel do Supabase / Lovable Cloud, reinicie o projeto (Settings → General → Restart project) ou atualize o PostgREST para 14.18+. Depois clique em «Tentar novamente».";
+    return "O servidor de autenticação e o serviço de base de dados estão com um desfasamento de relógio (PGRST303 / JWT issued at future). O seu plano NÃO foi cancelado e isto não significa que exista um problema no seu dispositivo. O Melfy vai tentar novamente automaticamente. Se continuar, o administrador do projecto deve reiniciar o projecto no Supabase / Lovable Cloud (Settings → General → Restart project) ou actualizar o PostgREST para 14.18+.";
   }
   if (err instanceof Error && err.message) return err.message;
   if (typeof err === "object" && err !== null && "message" in err) {
@@ -167,9 +167,14 @@ export async function waitForPostLoginJwtSync(
  */
 export async function runWithJwtClockRetry<T extends { error: unknown }>(
   operation: () => PromiseLike<T>,
-  delayMs = 1500,
+  delayMs = 2000,
 ): Promise<T> {
-  const delays = delayMs > 0 ? [delayMs, delayMs * 2] : [0];
+  // A transient Auth/PostgREST clock mismatch can last longer than a few seconds.
+  // Retry for a bounded period (41s total) without refreshing the JWT: minting a
+  // newer token while Auth's clock is ahead can make the mismatch worse.
+  const delays = delayMs > 0
+    ? [delayMs, delayMs * 2, delayMs * 4, delayMs * 6, delayMs * 7.5]
+    : [0];
   let result = await operation();
   for (const wait of delays) {
     if (!result.error || !isJwtIssuedInFutureError(result.error)) {
