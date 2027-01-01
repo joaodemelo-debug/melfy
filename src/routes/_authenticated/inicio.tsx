@@ -151,7 +151,9 @@ function Dashboard() {
         id: account.id,
         name: account.name,
         shortName: shortCardName(account.name, false),
-        subtitle: account.is_savings ? "Poupança" : account.type,
+        subtitle: account.is_savings
+          ? "Poupança"
+          : (ACCOUNT_TYPE_LABELS[account.type] ?? account.type),
         balance: balances.get(account.id) ?? 0,
         background: `linear-gradient(135deg, ${account.account_color || "#166534"} 0%, #09130c 115%)`,
         glow: account.account_color || "rgba(34, 197, 94, 0.45)",
@@ -452,7 +454,7 @@ function Dashboard() {
                       size="sm"
                     />
                   ) : (
-                    <span className="text-base font-extrabold">M.</span>
+                    <MelfyLogoMark className="size-6 text-[#04220f]" />
                   )}
                 </span>
               </div>

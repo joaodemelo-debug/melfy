@@ -1,5 +1,24 @@
 import { cn } from "@/lib/utils";
 
+export function MelfyLogoMark({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn("size-6 shrink-0 text-primary", className)}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4 25V12L11 6L16 15L21 6L28 12V25"
+        stroke="currentColor"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function MelfyBrand({ className }: { className?: string }) {
   return (
     <span
@@ -9,20 +28,7 @@ export function MelfyBrand({ className }: { className?: string }) {
         className,
       )}
     >
-      <svg
-        className="size-[1.08em] shrink-0 translate-y-[0.02em] text-primary"
-        viewBox="0 0 32 32"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M4 25V12L11 6L16 15L21 6L28 12V25"
-          stroke="currentColor"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <MelfyLogoMark className="size-[1.08em] translate-y-[0.02em]" />
       <span aria-hidden="true">
         elfy<span className="text-primary">.</span>
       </span>

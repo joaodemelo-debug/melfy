@@ -8,6 +8,7 @@ import {
   CreditCard,
   DollarSign,
   Inbox,
+  Lock,
   Pencil,
   Plus,
   Search,
@@ -48,7 +49,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { isCardAccount, partitionAccountsAndCards } from "@/lib/accounts";
+import {
+  ACCOUNT_TYPE_LABELS,
+  getInstitutionPreset,
+  isCardAccount,
+  normalizeAccountWithPreset,
+  partitionAccountsAndCards,
+} from "@/lib/accounts";
 import {
   ACCOUNT_TYPES,
   accountBalances,
@@ -92,14 +99,7 @@ const ACCOUNT_ONLY_KIND_OPTIONS = [
   { id: "outro", label: "Outra" },
 ] as const;
 
-const ALL_KIND_LABELS: Record<string, string> = {
-  corrente: "Conta corrente",
-  poupanca: "Conta poupança",
-  carteira_movel: "Carteira móvel",
-  cartao: "Cartão",
-  dinheiro: "Dinheiro em mão",
-  outro: "Outra",
-};
+const ALL_KIND_LABELS: Record<string, string> = ACCOUNT_TYPE_LABELS;
 
 type AccountsTab = "contas" | "cartoes";
 
@@ -388,32 +388,44 @@ export function AccountDialog({
   const a = state.account;
   const isCardMode = a ? isCardAccount(a) : state.presetKind === "card";
 
+  const initialInstitution =
+    a?.institution ??
+    (isCardMode
+      ? "bim"
+      : a?.type === "emola"
+        ? "emola"
+        : a?.type === "mkesh"
+          ? "mkesh"
+          : a?.type === "dinheiro" || presetSavings
+            ? "cash"
+            : a?.type === "banco"
+              ? "other"
+              : "mpesa");
+  const initialPreset = getInstitutionPreset(initialInstitution);
+  const initialNormalized = normalizeAccountWithPreset({
+    institution: initialInstitution,
+    type: a?.type ?? initialPreset.defaultType,
+    account_icon: a?.account_icon ?? initialPreset.defaultIcon,
+    isCardMode,
+  });
+
   const [name, setName] = useState(a?.name ?? (presetSavings ? "Cofre de poupança" : ""));
-  const [type, setType] = useState(a?.type ?? (isCardMode ? "cartao" : "carteira_movel"));
+  const [institution, setInstitution] = useState(initialInstitution);
+  const [type, setType] = useState(initialNormalized.type);
   const [initial, setInitial] = useState(a ? String(a.initial_balance) : "0");
   const [isSavings, setIsSavings] = useState(a?.is_savings ?? presetSavings);
-  const [institution, setInstitution] = useState(
-    a?.institution ??
-      (isCardMode
-        ? "bim"
-        : a?.type === "emola"
-          ? "emola"
-          : a?.type === "mkesh"
-            ? "mkesh"
-            : a?.type === "dinheiro"
-              ? "cash"
-              : a?.type === "banco"
-                ? "other"
-                : "mpesa"),
-  );
   const [accountNumber, setAccountNumber] = useState(a?.account_number ?? "");
   const [color, setColor] = useState(a?.account_color ?? (isCardMode ? "#bd1744" : "#e31b36"));
-  const [icon, setIcon] = useState(a?.account_icon ?? (isCardMode ? "card" : "wallet"));
+  const [icon, setIcon] = useState(initialNormalized.account_icon);
   const [query, setQuery] = useState("");
   const [bankPickerOpen, setBankPickerOpen] = useState(false);
 
   const selected =
     MOZAMBIQUE_INSTITUTIONS.find((bank) => bank.id === institution) ?? MOZAMBIQUE_INSTITUTIONS[12];
+  const preset = getInstitutionPreset(institution);
+  const allowedTypeOptions = ACCOUNT_ONLY_KIND_OPTIONS.filter((opt) =>
+    preset.allowedTypes.includes(opt.id),
+  );
   const matches = MOZAMBIQUE_INSTITUTIONS.filter((bank) =>
     (bank.name + " " + bank.provider)
       .toLocaleLowerCase("pt")
@@ -423,15 +435,15 @@ export function AccountDialog({
   function chooseInstitution(id: string) {
     const bank =
       MOZAMBIQUE_INSTITUTIONS.find((item) => item.id === id) ?? MOZAMBIQUE_INSTITUTIONS[12];
+    const nextPreset = getInstitutionPreset(bank.id);
     setInstitution(bank.id);
     setColor(bank.color);
     if (!name.trim() || MOZAMBIQUE_INSTITUTIONS.some((item) => item.name === name)) {
       setName(isCardMode ? `Cartão ${bank.name}` : bank.name);
     }
     if (!isCardMode) {
-      if (bank.kind === "mobile") setType("carteira_movel");
-      else if (bank.kind === "cash") setType("dinheiro");
-      else if (bank.kind === "bank") setType("corrente");
+      setType(nextPreset.defaultType);
+      setIcon(nextPreset.defaultIcon);
     }
     setBankPickerOpen(false);
     setQuery("");
@@ -443,20 +455,24 @@ export function AccountDialog({
       toast.error(isCardMode ? "Indique o nome do cartão." : "Indique o nome da conta.");
       return;
     }
-    const finalType = isCardMode ? "cartao" : type === "cartao" ? "corrente" : type;
-    const finalIcon = isCardMode ? "card" : icon === "card" ? "wallet" : icon;
+    const normalized = normalizeAccountWithPreset({
+      institution,
+      type,
+      account_icon: icon,
+      isCardMode,
+    });
 
     try {
       await save.mutateAsync({
         id: a?.id,
         name: name.trim(),
-        type: finalType,
+        type: normalized.type,
         initial_balance: Number(initial.replace(/\s/g, "").replace(",", ".")) || 0,
         is_savings: isCardMode ? false : isSavings,
         institution,
         account_number: accountNumber.trim() || null,
         account_color: color,
-        account_icon: finalIcon,
+        account_icon: normalized.account_icon,
       });
       toast.success(isCardMode ? "Cartão guardado." : "Conta guardada.");
       onSavedKind?.(isCardMode ? "card" : "account");
@@ -554,13 +570,16 @@ export function AccountDialog({
           <div className={cn("grid gap-4", !isCardMode && "sm:grid-cols-2")}>
             {!isCardMode && (
               <div className="space-y-1.5">
-                <Label>Tipo de conta</Label>
-                <Select value={type} onValueChange={setType}>
-                  <SelectTrigger>
+                <Label className="inline-flex items-center gap-1.5">
+                  <span>Tipo de conta</span>
+                  {preset.typeLocked && <Lock className="size-3 text-muted-foreground" />}
+                </Label>
+                <Select value={type} onValueChange={setType} disabled={preset.typeLocked}>
+                  <SelectTrigger disabled={preset.typeLocked}>
                     <SelectValue placeholder="Selecione o tipo" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ACCOUNT_ONLY_KIND_OPTIONS.map((option) => (
+                    {allowedTypeOptions.map((option) => (
                       <SelectItem key={option.id} value={option.id}>
                         {option.label}
                       </SelectItem>
@@ -586,15 +605,13 @@ export function AccountDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="acc-number">
-              {isCardMode
-                ? "Últimos 4 dígitos do cartão (opcional)"
-                : "NIB / número de conta (opcional)"}
+              {isCardMode ? "Últimos 4 dígitos do cartão (opcional)" : preset.numberLabel}
             </Label>
             <Input
               id="acc-number"
               value={accountNumber}
               onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder={isCardMode ? "Ex.: 4821" : "Digite o NIB ou número de conta"}
+              placeholder={isCardMode ? "Ex.: 4821" : preset.numberPlaceholder}
               maxLength={50}
               autoComplete="off"
             />
@@ -643,28 +660,42 @@ export function AccountDialog({
             </div>
 
             {!isCardMode && (
-              <div className="flex gap-2">
-                {[
-                  { id: "wallet", label: "Carteira", Icon: Wallet },
-                  { id: "bank", label: "Banco", Icon: Building2 },
-                  { id: "mobile", label: "Móvel", Icon: Smartphone },
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setIcon(id)}
-                    aria-pressed={icon === id}
-                    className={
-                      "flex flex-1 flex-col items-center gap-1 rounded-xl border p-2 text-xs " +
-                      (icon === id
-                        ? "border-primary bg-accent text-accent-foreground"
-                        : "border-border hover:bg-muted")
-                    }
-                  >
-                    <Icon className="size-4" />
-                    {label}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <div className="flex gap-2">
+                  {[
+                    { id: "wallet", label: "Carteira", Icon: Wallet },
+                    { id: "bank", label: "Banco", Icon: Building2 },
+                    { id: "mobile", label: "Móvel", Icon: Smartphone },
+                  ].map(({ id, label, Icon }) => {
+                    const isSelected = icon === id;
+                    const isLockedOut = preset.iconLocked && !isSelected;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={preset.iconLocked}
+                        onClick={() => setIcon(id)}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          "flex flex-1 flex-col items-center gap-1 rounded-xl border p-2 text-xs transition-opacity",
+                          isSelected
+                            ? "border-primary bg-accent text-accent-foreground"
+                            : "border-border hover:bg-muted",
+                          preset.iconLocked && "cursor-not-allowed",
+                          isLockedOut && "opacity-40 hover:bg-transparent",
+                        )}
+                      >
+                        <Icon className="size-4" />
+                        <span className="inline-flex items-center gap-1">
+                          {label}
+                          {preset.iconLocked && isSelected && (
+                            <Lock className="size-3 text-current opacity-70" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
