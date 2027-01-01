@@ -7,6 +7,7 @@ import {
   isJwtIssuedInFutureError,
   runWithJwtClockRetry,
 } from "./auth-errors";
+import { normalizeAccountWithPreset } from "./accounts";
 import {
   effectivePlan,
   hasFeature,
@@ -465,12 +466,22 @@ export function useSaveAccount() {
       account_icon?: string;
     }) => {
       const user_id = await uid();
-      if (input.id) {
-        const { id, ...rest } = input;
+      const normalized = normalizeAccountWithPreset({
+        institution: input.institution,
+        type: input.type,
+        account_icon: input.account_icon,
+      });
+      const payload = {
+        ...input,
+        type: normalized.type,
+        account_icon: normalized.account_icon,
+      };
+      if (payload.id) {
+        const { id, ...rest } = payload;
         const { error } = await supabase.from("accounts").update(rest).eq("id", id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("accounts").insert({ ...stripId(input), user_id });
+        const { error } = await supabase.from("accounts").insert({ ...stripId(payload), user_id });
         if (error) throw error;
       }
     },
