@@ -32,6 +32,8 @@ import { InstitutionMark } from "@/components/institution-mark";
 import { filterTransactionsForAccount } from "@/lib/dashboard";
 import { buildAlerts } from "@/lib/alerts";
 import { UserAvatar } from "@/components/user-avatar";
+import { MelfyLogoMark } from "@/components/melfy-brand";
+import { ACCOUNT_TYPE_LABELS } from "@/lib/accounts";
 
 export const Route = createFileRoute("/_authenticated/inicio")({
   staticData: { sitemap: false },
