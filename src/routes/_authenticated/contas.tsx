@@ -602,17 +602,6 @@ export function AccountDialog({
               />
             </div>
           </div>
-          {!isCardMode && preset.hint && (
-            <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Lock className="size-3 shrink-0" />
-              <span>
-                {selected.name}: {preset.hint}
-              </span>
-            </p>
-          )}
-          <p className="-mt-2 text-xs text-muted-foreground">
-            O saldo inicial positivo é reconhecido como entrada no mês em que a conta é criada.
-          </p>
 
           <div className="space-y-1.5">
             <Label htmlFor="acc-number">

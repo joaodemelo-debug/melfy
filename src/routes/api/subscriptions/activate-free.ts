@@ -22,18 +22,10 @@ export const Route = createFileRoute("/api/subscriptions/activate-free")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { formatAuthAccessError, isJwtIssuedInFutureError, runWithJwtClockRetry } =
-          await import("@/lib/auth-errors");
-        const { data: userData, error: userError } = await runWithJwtClockRetry(() =>
-          supabaseAdmin.auth.getUser(token),
-        );
+        const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
         if (userError || !userData.user) {
           return Response.json(
-            {
-              error: isJwtIssuedInFutureError(userError)
-                ? formatAuthAccessError(userError)
-                : "Não foi possível validar a sua sessão.",
-            },
+            { error: "Não foi possível validar a sua sessão." },
             { status: 401 },
           );
         }

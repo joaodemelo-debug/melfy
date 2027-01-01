@@ -12,7 +12,6 @@ import {
   Landmark,
   LogOut,
   Menu,
-  Package,
   Plus,
   Tags,
   Crown,
@@ -41,7 +40,6 @@ import { readSavedTheme, setThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { MelfyBrand } from "@/components/melfy-brand";
 import { UserAvatar } from "@/components/user-avatar";
 import { PWAInstallHeaderButton } from "@/components/pwa-install-button";
-import { AccessErrorCard } from "@/components/access-error-card";
 
 const NAV_GROUPS = [
   {
@@ -57,7 +55,6 @@ const NAV_GROUPS = [
     label: "Gestão",
     items: [
       { to: "/contas", label: "Contas e Cartões", icon: Landmark },
-      { to: "/encomendas", label: "Encomendas", icon: Package },
       { to: "/categorias", label: "Categorias", icon: Tags },
       { to: "/casa", label: "Despesas Fixas", icon: House },
     ],
@@ -86,7 +83,6 @@ const EXEMPT_ROUTE_IDS = new Set([
   "/_authenticated/configuracoes/$section",
   "/_authenticated/planos",
   "/_authenticated/admin",
-  "/_authenticated/encomendas",
 ]);
 
 function Shell({ children }: { children: ReactNode }) {
@@ -97,16 +93,13 @@ function Shell({ children }: { children: ReactNode }) {
     select: (matches) =>
       matches.length > 0 && matches.every((match) => EXEMPT_ROUTE_IDS.has(match.routeId)),
   });
-  const navigate = useNavigate();
-  const { hasAccess, isAdmin, isLoading, isError, error, retryAccess } = usePlan();
+  const { hasAccess, isAdmin, isLoading } = usePlan();
   const isExemptPath =
     resolvedPathname.startsWith("/configuracoes") ||
     resolvedPathname.startsWith("/planos") ||
-    resolvedPathname.startsWith("/admin") ||
-    resolvedPathname.startsWith("/encomendas");
+    resolvedPathname.startsWith("/admin");
   const accessExempt = childMatchIsExempt && isExemptPath;
   const contentAllowed = hasAccess || isAdmin || accessExempt;
-  const showAccessError = isError && !hasAccess && !isAdmin && !accessExempt;
   return (
     <div className="app-shell-root melfy-shell">
       <header className="melfy-topbar">
@@ -153,15 +146,6 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="melfy-glass-card p-8 text-center text-sm text-muted-foreground">
             A verificar os acessos da sua conta…
           </div>
-        ) : showAccessError ? (
-          <AccessErrorCard
-            title="Não foi possível verificar o seu acesso"
-            error={error}
-            onRetry={retryAccess}
-            onSignedOut={() =>
-              navigate({ to: "/auth", search: { mode: "signin", plan: undefined } })
-            }
-          />
         ) : contentAllowed ? (
           children
         ) : (
