@@ -8,53 +8,130 @@ function assert(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
 }
 
-Deno.test("pagamento mensal aprovado de 279 MZN activa o ciclo mensal", () => {
+Deno.test("pagamento confirmado de 50 MZN com produto mensal activa o ciclo mensal", () => {
   const result = outcome({
     id: "evt_1",
     event: "payment.approved",
-    data: { id: "tx_100", status: "approved", amount: 279, currency: "MZN", customer: { email: "Ana@Example.com" }, product: { id: 4940788 } },
+    data: {
+      id: "tx_100",
+      status: "approved",
+      amount: 50,
+      currency: "MZN",
+      customer: { email: "Ana@Example.com" },
+      product: { id: 4940788 },
+    },
   });
-  assert(result.action === "activate" && result.cycle === "mensal" && result.email === "ana@example.com", JSON.stringify(result));
+  assert(
+    result.action === "activate" &&
+      result.cycle === "mensal" &&
+      result.email === "ana@example.com" &&
+      result.amount === 50,
+    JSON.stringify(result),
+  );
 });
 
-Deno.test("pagamento anual de 2799 é reconhecido pelo valor quando não há produto", () => {
-  const result = outcome({ type: "PAYMENT", status: "PAID", amount: "2.799,00", payer: { email: "rui@example.com" } });
-  assert(result.action === "activate" && result.cycle === "anual", JSON.stringify(result));
+Deno.test("pagamento confirmado promocional com produto anual activa o ciclo anual", () => {
+  const result = outcome({
+    type: "PAYMENT",
+    status: "PAID",
+    amount: "1.500,00",
+    currency: "MT",
+    payer: { email: "rui@example.com" },
+    checkout_url: "https://checkout.escalepay.com/6142996",
+  });
+  assert(
+    result.action === "activate" && result.cycle === "anual" && result.amount === 1500,
+    JSON.stringify(result),
+  );
 });
 
-Deno.test("valor em centavos é aceite", () => {
-  const result = outcome({ event: "transaction.paid", transaction: { status: "paid", amount: 27900 }, customer_email: "a@b.co" });
-  assert(result.action === "activate" && result.cycle === "mensal", JSON.stringify(result));
+Deno.test("pagamento confirmado sem produto reconhecido falha para revisão manual", () => {
+  const result = outcome({
+    event: "payment_confirmed",
+    status: "paid",
+    amount: 279,
+    currency: "MZN",
+    customer: { email: "a@b.co" },
+    product: { id: "P001" },
+  });
+  assert(
+    result.action === "fail" && result.note.toLowerCase().includes("revisão manual"),
+    JSON.stringify(result),
+  );
+
+  const withoutProduct = outcome({
+    type: "PAYMENT",
+    status: "PAID",
+    amount: "2.799,00",
+    payer: { email: "rui@example.com" },
+  });
+  assert(withoutProduct.action === "fail", JSON.stringify(withoutProduct));
+});
+
+Deno.test("payload ambíguo com dois ciclos diferentes falha para revisão manual", () => {
+  const result = outcome({
+    event: "payment.approved",
+    status: "approved",
+    amount: 279,
+    currency: "MZN",
+    customer: { email: "a@b.co" },
+    product: { id: "4940788" },
+    checkout_url: "https://checkout.escalepay.com/6142996",
+  });
+  assert(
+    result.action === "fail" && result.note.toLowerCase().includes("ambíguo"),
+    JSON.stringify(result),
+  );
 });
 
 Deno.test("pagamento pendente, reembolsado ou recusado nunca activa", () => {
   for (const status of ["pending", "refunded", "chargeback", "rejected", "canceled"]) {
-    const result = outcome({ event: "payment.updated", status, amount: 279, customer: { email: "a@b.co" } });
+    const result = outcome({
+      event: "payment.updated",
+      status,
+      amount: 279,
+      customer: { email: "a@b.co" },
+      product: { id: "4940788" },
+    });
     assert(result.action === "ignore", `${status}: ${JSON.stringify(result)}`);
   }
-  const refund = outcome({ event: "payment.refunded", amount: 279, customer: { email: "a@b.co" } });
+  const refund = outcome({
+    event: "payment.refunded",
+    amount: 279,
+    customer: { email: "a@b.co" },
+    product: { id: "4940788" },
+  });
   assert(refund.action === "ignore", JSON.stringify(refund));
 });
 
 Deno.test("estado desconhecido não activa", () => {
-  const result = outcome({ event: "ping", amount: 279, customer: { email: "a@b.co" } });
+  const result = outcome({
+    event: "ping",
+    amount: 279,
+    customer: { email: "a@b.co" },
+    product: { id: "4940788" },
+  });
   assert(result.action === "fail", JSON.stringify(result));
-});
-
-Deno.test("valor errado para o produto não activa", () => {
-  const result = outcome({ status: "paid", amount: 279, customer: { email: "a@b.co" }, checkout_url: "https://checkout.escalepay.com/6142996" });
-  assert(result.action === "fail", JSON.stringify(result));
-  const other = outcome({ status: "paid", amount: 100, customer: { email: "a@b.co" } });
-  assert(other.action === "fail", JSON.stringify(other));
 });
 
 Deno.test("moeda diferente de MZN não activa", () => {
-  const result = outcome({ status: "paid", amount: 279, currency: "BRL", customer: { email: "a@b.co" } });
+  const result = outcome({
+    status: "paid",
+    amount: 279,
+    currency: "BRL",
+    customer: { email: "a@b.co" },
+    product: { id: "4940788" },
+  });
   assert(result.action === "fail", JSON.stringify(result));
 });
 
 Deno.test("sem email do comprador não activa e ignora o email do vendedor", () => {
-  const result = outcome({ status: "paid", amount: 279, seller: { email: "loja@melfy.co" } });
+  const result = outcome({
+    status: "paid",
+    amount: 279,
+    seller: { email: "loja@melfy.co" },
+    product: { id: "4940788" },
+  });
   assert(result.action === "fail", JSON.stringify(result));
 });
 
@@ -80,17 +157,34 @@ const realShape = {
   timestamp: "2026-12-17T04:27:42.918620Z",
   customer: { name: "Cliente", email: "cliente@example.com", phone: "+258840000000", country: "MZ" },
   payment: { amount: 279, currency: "MZN", method: "mpesa" },
-  product: { id: "P001", title: "Melfy Avançado", type: "subscription" },
+  product: { id: "4940788", title: "Melfy Avançado", type: "subscription" },
   order_bumps: [],
 };
 
-Deno.test("formato real da EscalePay: payment_confirmed de 279 MZN activa o mensal", () => {
+Deno.test("formato real da EscalePay: activa pelo produto e falha se o produto não for reconhecido", () => {
   const facts = readEscalePayFacts(realShape);
-  assert(facts.providerRef === "ORD-1797481662" && facts.email === "cliente@example.com", JSON.stringify(facts));
-  const result = decideEscalePayOutcome(facts);
-  assert(result.action === "activate" && result.cycle === "mensal", JSON.stringify(result));
-  const yearly = outcome({ ...realShape, payment: { amount: 2799, currency: "MZN", method: "card" } });
-  assert(yearly.action === "activate" && yearly.cycle === "anual", JSON.stringify(yearly));
+  assert(
+    facts.providerRef === "ORD-1797481662" && facts.email === "cliente@example.com",
+    JSON.stringify(facts),
+  );
+  const monthly = decideEscalePayOutcome(facts);
+  assert(monthly.action === "activate" && monthly.cycle === "mensal", JSON.stringify(monthly));
+
+  const yearly = outcome({
+    ...realShape,
+    payment: { amount: 99, currency: "MZN", method: "mpesa" },
+    product: { id: "6142996", title: "Melfy Avançado Anual", type: "subscription" },
+  });
+  assert(
+    yearly.action === "activate" && yearly.cycle === "anual" && yearly.amount === 99,
+    JSON.stringify(yearly),
+  );
+
+  const unknownProduct = outcome({
+    ...realShape,
+    product: { id: "P001", title: "Melfy Avançado", type: "subscription" },
+  });
+  assert(unknownProduct.action === "fail", JSON.stringify(unknownProduct));
 });
 
 Deno.test("evento marcado como teste nunca activa", () => {

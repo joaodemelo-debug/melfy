@@ -11,9 +11,6 @@ export const ESCALEPAY_PRODUCT_CYCLE: Record<string, BillingCycle> = {
   "6142996": "anual",
 };
 
-/** Must stay equal to the Avançado prices in src/lib/plans.ts (checked by a test). */
-export const ESCALEPAY_EXPECTED_AMOUNT: Record<BillingCycle, number> = { mensal: 279, anual: 2799 };
-
 export const ESCALEPAY_CURRENCIES = ["MZN", "MT", "MTN"];
 
 export interface EscalePayFacts {
@@ -30,7 +27,7 @@ export interface EscalePayFacts {
 }
 
 export type EscalePayOutcome =
-  | { action: "activate"; email: string; cycle: BillingCycle; amount: number; note: string }
+  | { action: "activate"; email: string; cycle: BillingCycle; amount: number | null; note: string }
   | { action: "ignore"; note: string }
   | { action: "fail"; note: string };
 
@@ -102,12 +99,6 @@ export function parseAmount(value: unknown): number | null {
   }
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : null;
-}
-
-function amountMatches(amount: number, cycle: BillingCycle): boolean {
-  const expected = ESCALEPAY_EXPECTED_AMOUNT[cycle];
-  // Some gateways report minor units (centavos).
-  return Math.abs(amount - expected) < 0.005 || Math.abs(amount - expected * 100) < 0.005;
 }
 
 export function readEscalePayFacts(payload: unknown): EscalePayFacts {
@@ -186,25 +177,28 @@ export function decideEscalePayOutcome(facts: EscalePayFacts): EscalePayOutcome 
     return { action: "fail", note: `Moeda inesperada: ${facts.currency}.` };
   }
 
-  let cycle: BillingCycle | null = facts.productCycles.length === 1 ? facts.productCycles[0]! : null;
-  if (cycle) {
-    if (!facts.amounts.some((amount) => amountMatches(amount, cycle!))) {
-      return { action: "fail", note: `Valor inesperado para o plano ${cycle}: ${facts.amounts.join(", ") || "sem valor"}.` };
-    }
-  } else {
-    const byAmount = (Object.keys(ESCALEPAY_EXPECTED_AMOUNT) as BillingCycle[])
-      .filter((candidate) => facts.amounts.some((amount) => amountMatches(amount, candidate)));
-    if (byAmount.length !== 1) {
-      return { action: "fail", note: `Produto ou valor não reconhecido: ${facts.amounts.join(", ") || "sem valor"}.` };
-    }
-    cycle = byAmount[0]!;
+  if (facts.productCycles.length === 0) {
+    return {
+      action: "fail",
+      note: `Produto EscalePay não reconhecido (${seen}). Revisão manual necessária para identificar o ciclo mensal/anual.`,
+    };
   }
+  if (facts.productCycles.length > 1) {
+    return {
+      action: "fail",
+      note: `Ciclo ambíguo no mesmo payload (${facts.productCycles.join(", ")}; ${seen}). Revisão manual necessária.`,
+    };
+  }
+
+  const cycle = facts.productCycles[0]!;
+  const paidAmount = facts.amounts[0] ?? null;
+  const amountText = paidAmount !== null ? `, valor=${paidAmount} ${facts.currency ?? "MZN"}` : "";
 
   return {
     action: "activate",
     email: facts.email,
     cycle,
-    amount: ESCALEPAY_EXPECTED_AMOUNT[cycle],
-    note: `Avançado ${cycle} confirmado (${seen}).`,
+    amount: paidAmount,
+    note: `Avançado ${cycle} confirmado (${seen}${amountText}).`,
   };
 }
