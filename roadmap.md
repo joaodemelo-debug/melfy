@@ -1,5 +1,14 @@
 # Melfy — interface e adesão
 
+## Pedido actual — confirmação EscalePay
+- [x] Confirmar que o pedido real de teste de 50 MT não está nos eventos recebidos e que a conta mantém Free activo.
+- [x] Verificar o segredo configurado e a função publicada: sem segredo responde 401; com segredo e corpo inválido responde 400, sem criar eventos.
+- [x] Executar os testes existentes de preços e interpretação de pagamentos (19 testes aprovados).
+- [x] Confirmar no navegador que a página da subscrição apresenta o Free activo guardado, sem erros.
+- [ ] Identificar e corrigir a causa da ausência da entrega (aguarda o registo de entrega da EscalePay com destino, resposta HTTP e corpo sem segredos).
+- [ ] Verificar o reenvio do pedido original sem outro pagamento (aguarda acesso ao reenvio na EscalePay).
+- [ ] Se for solicitado acesso excepcional pelos 50 MT, confirmar primeiro ciclo e duração; não alterar os preços comerciais nem aceitar valores reduzidos automaticamente.
+
 ## Notificações no iPhone
 - [x] Verificar os segredos existentes e reproduzir a rejeição Apple.
 - [x] Corrigir a identificação do remetente Apple sem trocar as chaves.
@@ -9,8 +18,8 @@
 ## Pagamentos EscalePay
 - [x] Completar e publicar a função que recebe os pagamentos da EscalePay e activa o Avançado.
 - [x] Aplicar a estrutura do Melfy Connect em falta e repor a compilação.
-- [ ] Confirmar com um pagamento real: moeda e valor enviados pela EscalePay (aguarda a primeira compra real).
-- [ ] Decidir se as regras do plano Free preparadas no projecto (limites no servidor, contas novas activas) devem ser aplicadas (aguarda decisão do dono).
+- [ ] Confirmar com um pagamento real: moeda e valor enviados pela EscalePay (pedido real de teste efectuado, entrega ainda não recebida; ver pedido actual).
+- [x] Manter os limites do Free apenas na aplicação, sem os aplicar no servidor, conforme decisão do dono.
 
 ## Pedido atual
 - [ ] Criar cartões virtuais empilhados no dashboard, com seleção por arrasto e movimentos filtrados pela conta escolhida.
