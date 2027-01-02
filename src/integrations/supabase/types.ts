@@ -750,31 +750,95 @@ export type Database = {
           },
         ]
       }
-      subscriptions: {
+      subscription_agent_logs: {
         Row: {
+          action: string
+          billing_cycle: string | null
           created_at: string
           expires_at: string | null
           id: string
+          next_plan: string
+          next_status: string
+          previous_plan: string | null
+          previous_status: string | null
+          reason: string | null
+          source: string
+          started_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          billing_cycle?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          next_plan: string
+          next_status: string
+          previous_plan?: string | null
+          previous_status?: string | null
+          reason?: string | null
+          source?: string
+          started_at?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          billing_cycle?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          next_plan?: string
+          next_status?: string
+          previous_plan?: string | null
+          previous_status?: string | null
+          reason?: string | null
+          source?: string
+          started_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          auto_downgraded_at: string | null
+          billing_cycle: string | null
+          created_at: string
+          deactivated_at: string | null
+          expires_at: string | null
+          id: string
+          last_payment_at: string | null
           plan: string
+          started_at: string | null
           status: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          auto_downgraded_at?: string | null
+          billing_cycle?: string | null
           created_at?: string
+          deactivated_at?: string | null
           expires_at?: string | null
           id?: string
+          last_payment_at?: string | null
           plan?: string
+          started_at?: string | null
           status?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          auto_downgraded_at?: string | null
+          billing_cycle?: string | null
           created_at?: string
+          deactivated_at?: string | null
           expires_at?: string | null
           id?: string
+          last_payment_at?: string | null
           plan?: string
+          started_at?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -919,10 +983,15 @@ export type Database = {
       activate_free_plan: {
         Args: Record<PropertyKey, never>
         Returns: {
+          auto_downgraded_at: string | null
+          billing_cycle: string | null
           created_at: string
+          deactivated_at: string | null
           expires_at: string | null
           id: string
+          last_payment_at: string | null
           plan: string
+          started_at: string | null
           status: string
           updated_at: string
           user_id: string
@@ -933,6 +1002,20 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      activate_subscription_cycle: {
+        Args: {
+          _cycle?: string
+          _plan?: string
+          _reason?: string
+          _source?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      add_billing_cycle: {
+        Args: { _base_date: string; _cycle: string }
+        Returns: string
       }
       approve_payment_receipt: {
         Args: { _receipt_id: string }
@@ -946,6 +1029,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_subscription_agent_authorized: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      melfy_today: { Args: Record<PropertyKey, never>; Returns: string }
       process_escalepay_payment: {
         Args: {
           _billing_cycle: string
@@ -960,6 +1048,7 @@ export type Database = {
         Args: { _reason: string; _receipt_id: string }
         Returns: undefined
       }
+      run_subscription_agent: { Args: { _source?: string }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user"

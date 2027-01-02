@@ -30,6 +30,7 @@ import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConfiguracoesSectionRouteImport } from './routes/_authenticated/configuracoes.$section'
 import { Route as ApiSubscriptionsActivateFreeRouteImport } from './routes/api/subscriptions/activate-free'
 import { Route as ApiPublicJobsMelfyNotificationsRouteImport } from './routes/api/public/jobs/melfy-notifications'
+import { Route as ApiPublicJobsSubscriptionAgentRouteImport } from './routes/api/public/jobs/subscription-agent'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -140,6 +141,12 @@ const ApiPublicJobsMelfyNotificationsRoute =
     path: '/api/public/jobs/melfy-notifications',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsSubscriptionAgentRoute =
+  ApiPublicJobsSubscriptionAgentRouteImport.update({
+    id: '/api/public/jobs/subscription-agent',
+    path: '/api/public/jobs/subscription-agent',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
+  '/api/public/jobs/subscription-agent': typeof ApiPublicJobsSubscriptionAgentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -184,6 +192,7 @@ export interface FileRoutesByTo {
   '/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
+  '/api/public/jobs/subscription-agent': typeof ApiPublicJobsSubscriptionAgentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -208,6 +217,7 @@ export interface FileRoutesById {
   '/_authenticated/configuracoes/$section': typeof AuthenticatedConfiguracoesSectionRoute
   '/api/subscriptions/activate-free': typeof ApiSubscriptionsActivateFreeRoute
   '/api/public/jobs/melfy-notifications': typeof ApiPublicJobsMelfyNotificationsRoute
+  '/api/public/jobs/subscription-agent': typeof ApiPublicJobsSubscriptionAgentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/configuracoes/$section'
     | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
+    | '/api/public/jobs/subscription-agent'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/configuracoes/$section'
     | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
+    | '/api/public/jobs/subscription-agent'
   id:
     | '__root__'
     | '/'
@@ -277,6 +289,7 @@ export interface FileRouteTypes {
     | '/_authenticated/configuracoes/$section'
     | '/api/subscriptions/activate-free'
     | '/api/public/jobs/melfy-notifications'
+    | '/api/public/jobs/subscription-agent'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,6 +301,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiSubscriptionsActivateFreeRoute: typeof ApiSubscriptionsActivateFreeRoute
   ApiPublicJobsMelfyNotificationsRoute: typeof ApiPublicJobsMelfyNotificationsRoute
+  ApiPublicJobsSubscriptionAgentRoute: typeof ApiPublicJobsSubscriptionAgentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -439,6 +453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsMelfyNotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/subscription-agent': {
+      id: '/api/public/jobs/subscription-agent'
+      path: '/api/public/jobs/subscription-agent'
+      fullPath: '/api/public/jobs/subscription-agent'
+      preLoaderRoute: typeof ApiPublicJobsSubscriptionAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -499,6 +520,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiSubscriptionsActivateFreeRoute: ApiSubscriptionsActivateFreeRoute,
   ApiPublicJobsMelfyNotificationsRoute: ApiPublicJobsMelfyNotificationsRoute,
+  ApiPublicJobsSubscriptionAgentRoute: ApiPublicJobsSubscriptionAgentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

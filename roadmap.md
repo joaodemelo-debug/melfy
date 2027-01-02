@@ -1,5 +1,11 @@
 # Melfy — interface e adesão
 
+## Pedido actual — páginas que não carregam
+- [x] Usar uma única ligação em tempo real da subscrição, partilhada por todos os elementos do ecrã.
+- [x] Confirmar no navegador que Início, Relatórios e as restantes páginas abrem sem erro (11 páginas, computador e telemóvel).
+- [x] Aplicar na base de dados a gestão do ciclo das subscrições que faltava e repor a compilação.
+- [ ] Publicar a versão corrigida (aguarda o dono).
+
 ## Pedido actual — confirmação EscalePay
 - [x] Confirmar que o pedido real de teste de 50 MT não está nos eventos recebidos e que a conta mantém Free activo.
 - [x] Verificar o segredo configurado e a função publicada: sem segredo responde 401; com segredo e corpo inválido responde 400, sem criar eventos.

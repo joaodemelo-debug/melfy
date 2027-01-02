@@ -730,29 +730,42 @@ export function useIsAdmin() {
   });
 }
 
-export function useSubscriptionRealtimeSync(channelName: string, enabled = true) {
+// One shared realtime channel for every component that reads the plan: opening a second
+// channel with the same name throws after subscribe() and takes the whole page down.
+const subscriptionSyncListeners = new Set<() => void>();
+let subscriptionSyncChannel: ReturnType<typeof supabase.channel> | null = null;
+
+export function useSubscriptionRealtimeSync(enabled = true) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled || typeof supabase.channel !== "function") return;
-    const channel = supabase
-      .channel(channelName)
-      .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions" }, () => {
-        void qc.invalidateQueries({ queryKey: ["my-subscription"] });
-        void qc.invalidateQueries({ queryKey: ["admin-users"] });
-        void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
-      })
-      .subscribe();
-    return () => {
-      if (typeof supabase.removeChannel === "function") {
-        void supabase.removeChannel(channel);
-      }
+    const listener = () => {
+      void qc.invalidateQueries({ queryKey: ["my-subscription"] });
+      void qc.invalidateQueries({ queryKey: ["admin-users"] });
+      void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
     };
-  }, [channelName, enabled, qc]);
+    subscriptionSyncListeners.add(listener);
+    if (!subscriptionSyncChannel) {
+      subscriptionSyncChannel = supabase
+        .channel(`melfy-my-subscription-rt-${Math.random().toString(36).slice(2)}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions" }, () => {
+          for (const notify of subscriptionSyncListeners) notify();
+        })
+        .subscribe();
+    }
+    return () => {
+      subscriptionSyncListeners.delete(listener);
+      if (subscriptionSyncListeners.size > 0 || !subscriptionSyncChannel) return;
+      const channel = subscriptionSyncChannel;
+      subscriptionSyncChannel = null;
+      if (typeof supabase.removeChannel === "function") void supabase.removeChannel(channel);
+    };
+  }, [enabled, qc]);
 }
 
 export function usePlan() {
   const admin = useIsAdmin();
-  useSubscriptionRealtimeSync("melfy-my-subscription-rt", true);
+  useSubscriptionRealtimeSync(true);
   const sub = useQuery({
     queryKey: ["my-subscription"],
     queryFn: async () => {
