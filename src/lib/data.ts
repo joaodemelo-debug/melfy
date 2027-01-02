@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -11,6 +12,7 @@ import {
   type Feature,
   type PlanId,
 } from "./plans";
+import { computeSubscriptionPeriod, todayMaputoISO, type BillingCycle } from "./subscription-agent";
 import {
   NATIVE_ACCOUNT,
   findMissingNativeCategories,
@@ -27,6 +29,7 @@ export type BudgetCategory = Database["public"]["Tables"]["budget_categories"]["
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];
 export type HouseholdBill = Database["public"]["Tables"]["household_bills"]["Row"];
 export type Subscription = Database["public"]["Tables"]["subscriptions"]["Row"];
+export type SubscriptionAgentLog = Database["public"]["Tables"]["subscription_agent_logs"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
 async function uid(): Promise<string> {
@@ -727,8 +730,29 @@ export function useIsAdmin() {
   });
 }
 
+export function useSubscriptionRealtimeSync(channelName: string, enabled = true) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!enabled || typeof supabase.channel !== "function") return;
+    const channel = supabase
+      .channel(channelName)
+      .on("postgres_changes", { event: "*", schema: "public", table: "subscriptions" }, () => {
+        void qc.invalidateQueries({ queryKey: ["my-subscription"] });
+        void qc.invalidateQueries({ queryKey: ["admin-users"] });
+        void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
+      })
+      .subscribe();
+    return () => {
+      if (typeof supabase.removeChannel === "function") {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [channelName, enabled, qc]);
+}
+
 export function usePlan() {
   const admin = useIsAdmin();
+  useSubscriptionRealtimeSync("melfy-my-subscription-rt", true);
   const sub = useQuery({
     queryKey: ["my-subscription"],
     queryFn: async () => {
@@ -771,6 +795,164 @@ export function useAdminUsers() {
       const byUser = new Map((subs ?? []).map((s) => [s.user_id, s] as const));
       return (profiles ?? []).map((p) => ({ profile: p, sub: byUser.get(p.id) ?? null }));
     },
+    refetchInterval: 60000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+function isMissingDatabaseObject(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = String((err as { code?: unknown }).code ?? "");
+  const message = String((err as { message?: unknown }).message ?? "").toLowerCase();
+  return (
+    code === "42883" ||
+    code === "42P01" ||
+    code === "PGRST202" ||
+    code === "PGRST205" ||
+    message.includes("could not find the function") ||
+    message.includes("does not exist")
+  );
+}
+
+export function useSubscriptionAgentLogs(enabled = true) {
+  return useQuery({
+    queryKey: ["subscription-agent-logs"],
+    enabled,
+    queryFn: async (): Promise<SubscriptionAgentLog[]> => {
+      const { data, error } = await supabase
+        .from("subscription_agent_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) {
+        if (isMissingDatabaseObject(error)) return [];
+        throw error;
+      }
+      return data ?? [];
+    },
+    refetchInterval: 60000,
+  });
+}
+
+export interface ActivateSubscriptionResult {
+  user_id: string;
+  plan: string;
+  status: string;
+  billing_cycle: string | null;
+  started_at: string;
+  expires_at: string | null;
+  next_payment_date: string | null;
+  action: string;
+}
+
+export function useActivateSubscriptionCycle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      user_id: string;
+      plan: PlanId;
+      cycle: BillingCycle;
+      currentSub?: Subscription | null | undefined;
+      reason?: string | undefined;
+    }): Promise<ActivateSubscriptionResult> => {
+      const { data, error } = await supabase.rpc("activate_subscription_cycle", {
+        _user_id: input.user_id,
+        _plan: input.plan,
+        _cycle: input.cycle,
+        _source: "admin_manual",
+        ...(input.reason ? { _reason: input.reason } : {}),
+      });
+
+      if (!error && data && typeof data === "object") {
+        return data as unknown as ActivateSubscriptionResult;
+      }
+
+      if (error && !isMissingDatabaseObject(error)) {
+        throw error;
+      }
+
+      // Fallback when SQL migration has not yet been applied: compute exact calendar anniversary
+      // date client-side while RLS enforces admin-only writes on public.subscriptions.
+      const today = todayMaputoISO();
+      const period =
+        input.plan === "pessoal"
+          ? {
+              startedAt: today,
+              expiresAt: null as string | null,
+              nextPaymentDate: null as string | null,
+              action: "manual_update",
+            }
+          : computeSubscriptionPeriod({
+              today,
+              cycle: input.cycle,
+              currentPlan: input.currentSub?.plan ?? null,
+              currentStatus: input.currentSub?.status ?? null,
+              currentExpiresAt: input.currentSub?.expires_at ?? null,
+              currentStartedAt: input.currentSub?.started_at ?? null,
+            });
+
+      const { error: upsertError } = await supabase.from("subscriptions").upsert(
+        {
+          user_id: input.user_id,
+          plan: input.plan,
+          status: "active",
+          expires_at: period.expiresAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
+      if (upsertError) throw upsertError;
+
+      return {
+        user_id: input.user_id,
+        plan: input.plan,
+        status: "active",
+        billing_cycle: input.plan === "avancado" ? input.cycle : null,
+        started_at: period.startedAt,
+        expires_at: period.expiresAt,
+        next_payment_date: period.nextPaymentDate,
+        action: period.action,
+      };
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin-users"] });
+      void qc.invalidateQueries({ queryKey: ["my-subscription"] });
+      void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
+    },
+  });
+}
+
+export interface RunSubscriptionAgentResult {
+  ok: boolean;
+  today: string;
+  downgraded: number;
+  cleaned_free: number;
+  expiring_soon: number;
+  checked_at: string;
+}
+
+export function useRunSubscriptionAgent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<RunSubscriptionAgentResult> => {
+      const { data, error } = await supabase.rpc("run_subscription_agent", {
+        _source: "admin_manual",
+      });
+      if (error) {
+        if (isMissingDatabaseObject(error)) {
+          throw new Error(
+            "Aplica primeiro a migração SQL do agente de subscrições no Supabase para ativar a verificação automática.",
+          );
+        }
+        throw error;
+      }
+      return data as unknown as RunSubscriptionAgentResult;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin-users"] });
+      void qc.invalidateQueries({ queryKey: ["my-subscription"] });
+      void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
+    },
   });
 }
 
@@ -782,15 +964,45 @@ export function useUpdateSubscription() {
       plan: string;
       status: string;
       expires_at: string | null;
+      started_at?: string | null | undefined;
+      billing_cycle?: BillingCycle | null | undefined;
     }) => {
+      const payload: Database["public"]["Tables"]["subscriptions"]["Insert"] = {
+        user_id: input.user_id,
+        plan: input.plan,
+        status: input.status,
+        expires_at: input.expires_at,
+        updated_at: new Date().toISOString(),
+        ...(input.started_at !== undefined ? { started_at: input.started_at } : {}),
+        ...(input.billing_cycle !== undefined ? { billing_cycle: input.billing_cycle } : {}),
+      };
       const { error } = await supabase
         .from("subscriptions")
-        .upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        .upsert(payload, { onConflict: "user_id" });
+      if (
+        error &&
+        isMissingDatabaseObject(error) &&
+        (input.started_at !== undefined || input.billing_cycle !== undefined)
+      ) {
+        const { error: retryError } = await supabase.from("subscriptions").upsert(
+          {
+            user_id: input.user_id,
+            plan: input.plan,
+            status: input.status,
+            expires_at: input.expires_at,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" },
+        );
+        if (retryError) throw retryError;
+        return;
+      }
       if (error) throw error;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin-users"] });
       void qc.invalidateQueries({ queryKey: ["my-subscription"] });
+      void qc.invalidateQueries({ queryKey: ["subscription-agent-logs"] });
     },
   });
 }

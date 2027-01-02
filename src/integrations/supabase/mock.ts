@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
+import {
+  computeSubscriptionPeriod,
+  isBillingCycle,
+  todayMaputoISO,
+} from "@/lib/subscription-agent";
 
 type Row = Record<string, unknown>;
 type Listener = (event: string, session: MockSession | null) => void;
@@ -62,11 +67,17 @@ function createInitialTables(): Record<string, Row[]> {
         user_id: MOCK_USER_ID,
         plan: "avancado",
         status: "active",
+        started_at: today,
+        billing_cycle: "anual",
         expires_at: nextYearIso(),
+        last_payment_at: ts,
+        auto_downgraded_at: null,
+        deactivated_at: null,
         created_at: ts,
         updated_at: ts,
       },
     ],
+    subscription_agent_logs: [],
     categories: [
       {
         id: "cat-1",
@@ -613,7 +624,175 @@ export function createMockSupabaseClient(): SupabaseClient<Database> {
         }
         return { data: null, error: null };
       }
+      if (fn === "activate_subscription_cycle") {
+        const userId = String(args?.["_user_id"] ?? "");
+        const plan = args?.["_plan"] === "pessoal" ? "pessoal" : "avancado";
+        const cycle = isBillingCycle(args?.["_cycle"]) ? args["_cycle"] : "mensal";
+        const source = typeof args?.["_source"] === "string" ? args["_source"] : "admin_manual";
+        const reason = typeof args?.["_reason"] === "string" ? args["_reason"] : null;
+        const today = todayMaputoISO();
+        const subs = getTable("subscriptions");
+        const existing = subs.find((s) => s["user_id"] === userId);
+        const period =
+          plan === "pessoal"
+            ? { startedAt: today, expiresAt: null, nextPaymentDate: null, action: "manual_update" }
+            : computeSubscriptionPeriod({
+                today,
+                cycle,
+                currentPlan: typeof existing?.["plan"] === "string" ? existing["plan"] : null,
+                currentStatus: typeof existing?.["status"] === "string" ? existing["status"] : null,
+                currentExpiresAt:
+                  typeof existing?.["expires_at"] === "string" ? existing["expires_at"] : null,
+                currentStartedAt:
+                  typeof existing?.["started_at"] === "string" ? existing["started_at"] : null,
+              });
+
+        const prevPlan = typeof existing?.["plan"] === "string" ? existing["plan"] : null;
+        const prevStatus = typeof existing?.["status"] === "string" ? existing["status"] : null;
+
+        if (existing) {
+          existing["plan"] = plan;
+          existing["status"] = "active";
+          existing["started_at"] = period.startedAt;
+          existing["expires_at"] = period.expiresAt;
+          existing["billing_cycle"] = plan === "avancado" ? cycle : null;
+          if (plan === "avancado") existing["last_payment_at"] = nowIso();
+          existing["auto_downgraded_at"] = null;
+          existing["deactivated_at"] = null;
+          existing["updated_at"] = nowIso();
+        } else {
+          subs.push({
+            id: crypto.randomUUID(),
+            user_id: userId,
+            plan,
+            status: "active",
+            started_at: period.startedAt,
+            expires_at: period.expiresAt,
+            billing_cycle: plan === "avancado" ? cycle : null,
+            last_payment_at: plan === "avancado" ? nowIso() : null,
+            auto_downgraded_at: null,
+            deactivated_at: null,
+            created_at: nowIso(),
+            updated_at: nowIso(),
+          });
+        }
+
+        getTable("subscription_agent_logs").unshift({
+          id: crypto.randomUUID(),
+          user_id: userId,
+          action: period.action,
+          previous_plan: prevPlan,
+          next_plan: plan,
+          previous_status: prevStatus,
+          next_status: "active",
+          started_at: period.startedAt,
+          expires_at: period.expiresAt,
+          billing_cycle: plan === "avancado" ? cycle : null,
+          source,
+          reason:
+            reason ??
+            (period.action === "renewed"
+              ? `Renovação automática por aniversário (${cycle}).`
+              : period.action === "activated"
+                ? `Ativação automática por aniversário (${cycle}).`
+                : "Atualização para plano Free."),
+          created_at: nowIso(),
+        });
+
+        return {
+          data: {
+            user_id: userId,
+            plan,
+            status: "active",
+            billing_cycle: plan === "avancado" ? cycle : null,
+            started_at: period.startedAt,
+            expires_at: period.expiresAt,
+            next_payment_date: period.nextPaymentDate,
+            action: period.action,
+          },
+          error: null,
+        };
+      }
+      if (fn === "run_subscription_agent") {
+        const source = typeof args?.["_source"] === "string" ? args["_source"] : "agent_cron";
+        const today = todayMaputoISO();
+        let downgraded = 0;
+        let cleanedFree = 0;
+        let expiringSoon = 0;
+        const logs = getTable("subscription_agent_logs");
+
+        for (const sub of getTable("subscriptions")) {
+          if (sub["status"] !== "active" || typeof sub["expires_at"] !== "string") continue;
+          const exp = sub["expires_at"].slice(0, 10);
+          if (exp < today) {
+            const prevPlan = String(sub["plan"] ?? "pessoal");
+            const prevStarted = typeof sub["started_at"] === "string" ? sub["started_at"] : null;
+            const prevCycle =
+              typeof sub["billing_cycle"] === "string" ? sub["billing_cycle"] : null;
+            sub["plan"] = "pessoal";
+            sub["status"] = "active";
+            sub["expires_at"] = null;
+            sub["billing_cycle"] = null;
+            sub["auto_downgraded_at"] = nowIso();
+            sub["deactivated_at"] = prevPlan === "avancado" ? nowIso() : null;
+            sub["updated_at"] = nowIso();
+            logs.unshift({
+              id: crypto.randomUUID(),
+              user_id: String(sub["user_id"]),
+              action:
+                prevPlan === "avancado" || prevPlan === "casa"
+                  ? "expired_downgraded"
+                  : "manual_update",
+              previous_plan: prevPlan,
+              next_plan: "pessoal",
+              previous_status: "active",
+              next_status: "active",
+              started_at: prevStarted,
+              expires_at: exp,
+              billing_cycle: prevCycle,
+              source,
+              reason: `Subscrição expirada em ${exp} — revertida para o plano Free.`,
+              created_at: nowIso(),
+            });
+            if (prevPlan === "avancado" || prevPlan === "casa") downgraded++;
+            else cleanedFree++;
+          } else {
+            const diffDays = Math.round(
+              (Date.parse(`${exp}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+            );
+            if ((sub["plan"] === "avancado" || sub["plan"] === "casa") && diffDays <= 5) {
+              expiringSoon++;
+            }
+          }
+        }
+
+        return {
+          data: {
+            ok: true,
+            today,
+            downgraded,
+            cleaned_free: cleanedFree,
+            expiring_soon: expiringSoon,
+            checked_at: nowIso(),
+          },
+          error: null,
+        };
+      }
       return { data: null, error: null };
+    },
+    channel(_name: string) {
+      const ch = {
+        on() {
+          return ch;
+        },
+        subscribe() {
+          return ch;
+        },
+      };
+      return ch;
+    },
+    removeChannel() {
+      return Promise.resolve("ok");
     },
     storage: {
       from(_bucket: string) {
